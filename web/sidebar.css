@@ -1,3 +1,13 @@
-/* Боковая панель: только разделы, без нижнего списка быстрых инстансов */
+/* Боковая панель: разделы и компактный футер */
 .nav { flex: 1; min-height: 0; }
-.side-foot { margin-top: auto; }
+.side-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 4px; }
+.side-foot { margin-top: 0; }
+.side-donate-btn {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  width: 100%; padding: 5px 4px; border-radius: 6px;
+  color: var(--faint); font-size: 9.5px; line-height: 1.2;
+  transition: color .12s, background .12s;
+}
+.side-donate-btn:hover { color: var(--text-2); background: var(--panel-2); }
+.side-donate-btn:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.side-donate-btn .ic { width: 11px; height: 11px; }

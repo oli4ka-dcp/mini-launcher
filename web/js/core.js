@@ -560,6 +560,7 @@ function bindEvents() {
   bindInstancesEvents();
   bindSettingsEvents();
   if (typeof bindSupportEvents === 'function') bindSupportEvents();
+  if (typeof bindDonateEvents === 'function') bindDonateEvents();
   if (typeof bindUpdateEvents === 'function') bindUpdateEvents();
   bindSkinsEvents();
   bindServersEvents();
