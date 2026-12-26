@@ -55,7 +55,7 @@ def main() -> int:
         if previous_version and previous_version != version:
             text = text.replace(previous_version, version)
         for pat in patterns:
-            text = re.sub(pat, lambda m: m.group(1) + version, text)
+            text = re.sub(pat, lambda m: m.group(1) + version + m.group(2), text)
         path.write_text(text, encoding="utf-8")
 
     replace_landing_version(landing / "config.js", [r'(version:\s*")[^"]+(")'])

@@ -18,6 +18,7 @@ from typing import Any
 
 from . import __version__
 from .changelog import public_history
+from .store import DEFAULT_SETTINGS
 from .tasks import TaskCancelled, TaskManager
 
 USER_AGENT = f"MiniLauncher/{__version__} updater"
@@ -77,7 +78,8 @@ class Updater:
         env = os.environ.get("MINI_LAUNCHER_UPDATE_URL", "").strip()
         if env:
             return env
-        return str((self.store.settings or {}).get("update_url") or "").strip()
+        value = str((self.store.settings or {}).get("update_url") or "").strip()
+        return value or str(DEFAULT_SETTINGS.get("update_url") or "").strip()
 
     def _fetch_manifest(self, url: str) -> dict[str, Any]:
         if not _allowed_url(url):

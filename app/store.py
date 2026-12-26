@@ -29,7 +29,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "theme": "cream",
     "cf_api_key": "",
     "cf_proxy_url": "https://api.curse.tools/v1/cf",
-    "update_url": "",
+    "update_url": "https://oli4ka-dcp.github.io/mini-launcher/updates/latest.json",
 }
 
 
