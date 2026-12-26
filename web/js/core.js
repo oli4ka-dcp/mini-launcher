@@ -55,6 +55,13 @@ function applyTheme(name, options = {}) {
   document.documentElement.setAttribute('data-theme', theme);
   if (options.persist !== false) {
     try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch (_) { /* localStorage может быть недоступен */ }
+    try {
+      const url = new URL(location.href);
+      if (url.searchParams.get('theme') !== theme) {
+        url.searchParams.set('theme', theme);
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+      }
+    } catch (_) { /* адрес может быть недоступен для замены */ }
   }
   S.theme = theme;
   const wrap = $('themeOptions');

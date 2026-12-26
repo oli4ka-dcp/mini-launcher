@@ -17,6 +17,23 @@ from app.api import Api  # noqa: E402
 
 APP_TITLE = "Мини-Лаунчер"
 
+THEME_BACKGROUNDS = {
+    "cream": "#fdf9f3",
+    "graphite": "#080d16",
+    "night": "#090912",
+    "forest": "#07110d",
+    "sunset": "#120a12",
+    "neon": "#060711",
+}
+
+
+def _startup_theme(api: Api) -> tuple[str, str]:
+    """Тема из сохранённых настроек и цвет фона окна до загрузки интерфейса."""
+    theme = str((api._store.settings or {}).get("theme") or "cream").strip().lower()
+    if theme not in THEME_BACKGROUNDS:
+        theme = "cream"
+    return theme, THEME_BACKGROUNDS[theme]
+
 SPI_GETWORKAREA = 0x0030
 MONITOR_DEFAULTTONEAREST = 0x0002
 SWP_NOSIZE = 0x0001
@@ -159,13 +176,14 @@ def main() -> int:
     index = resource_dir() / "web" / "index.html"
     if not index.is_file():
         raise FileNotFoundError(f"Не найден интерфейс: {index}")
+    startup_theme, startup_bg = _startup_theme(api)
 
     icon = resource_dir() / "web" / "assets" / "icon.ico"
     window_w, window_h = 860, 580
     start_pos = _centered_initial_position(window_w, window_h)
     window = webview.create_window(
         APP_TITLE,
-        url=str(index),
+        url=f"{index}?theme={startup_theme}",
         js_api=api,
         width=window_w,
         height=window_h,
@@ -173,7 +191,7 @@ def main() -> int:
         y=start_pos[1] if start_pos else None,
         min_size=(740, 500),
         resizable=True,
-        background_color="#0b0f14",
+        background_color=startup_bg,
         text_select=True,
         zoomable=False,
         confirm_close=False,
