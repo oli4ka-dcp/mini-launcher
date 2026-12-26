@@ -12,6 +12,8 @@ dist/
 release/
 *.exe
 support/landing/downloads/
+!docs/downloads/
+!docs/downloads/MiniLauncher.exe
 __pycache__/
 *.pyc
 *.pyo
