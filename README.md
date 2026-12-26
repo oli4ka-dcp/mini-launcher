@@ -1,8 +1,8 @@
-# Мини-Лаунчер 3.13.8
+# Мини-Лаунчер 3.13.9
 
 Лёгкий лаунчер Minecraft для Windows: отдельные инстансы, моды, ресурспаки, шейдеры, каталоги Modrinth и CurseForge, офлайн-профиль, серверы с каталогом и администрированием и запуск игры без консольного окна.
 
-**Готовый файл:** установщик `release\MiniLauncher-Setup-3.13.8.exe` (на сайте — `downloads/MiniLauncher-Setup.exe`). Портативная версия: `dist\Мини-Лаунчер.exe` — один EXE весом около **18,8 МБ** (резервная копия с латинским именем: `dist/MiniLauncher.exe`). Обе версии требуют установленный в Windows компонент WebView2 (в Windows 10/11 он уже есть).
+**Готовый файл:** установщик `release\MiniLauncher-Setup-3.13.9.exe` (на сайте — `downloads/MiniLauncher-Setup.exe`). Портативная версия: `dist\Мини-Лаунчер.exe` — один EXE весом около **18,8 МБ** (резервная копия с латинским именем: `dist/MiniLauncher.exe`). Обе версии требуют установленный в Windows компонент WebView2 (в Windows 10/11 он уже есть).
 
 **Если установщик пишет «Ошибка 267: Неверно задано имя папки»** — это ошибка временной папки Windows, а не лаунчера. Закройте установщик, затем:
 1. Нажмите `Win+R`, введите `%LOCALAPPDATA%\Temp` и создайте папку, если её нет.
@@ -12,11 +12,17 @@
 mkdir "%LOCALAPPDATA%\Temp" 2>nul
 set TEMP=%LOCALAPPDATA%\Temp
 set TMP=%LOCALAPPDATA%\Temp
-MiniLauncher-Setup-3.13.8.exe
+MiniLauncher-Setup-3.13.9.exe
 ```
 Если временная папка повреждена или недоступна, поможет перезагрузка Windows или восстановление прав на `%LOCALAPPDATA%\Temp`.
 
 ## Что уже работает
+
+### «Автору на кофе» и ссылка DonationAlerts (3.13.9)
+- Надпись на кнопке в футере и заголовок окна теперь «Автору на кофе».
+- DonationAlerts подключён с реальной ссылкой `https://www.donationalerts.com/r/oli_4ka` — строка активна и открывает страницу в браузере.
+- Ko-fi пока отмечен как «Скоро»: после настройки страницы достаточно вписать URL в `web/js/donation.js`.
+- Проверка в живом WebView2: кнопка показывает «Автору на кофе», в окне активен только DonationAlerts, клик по нему передаёт нужную ссылку и закрывает окно.
 
 ### Кнопка «Поддержать» и выбор способа доната (3.13.8)
 - Внизу боковой панели, под строкой версии, добавлена компактная приглушённая кнопка `☕ Поддержать`; она видна на всех вкладках, но не использует яркий акцент, бейджи и анимации.
@@ -224,7 +230,7 @@ MiniLauncher-Setup-3.13.8.exe
 
 ### Поддержка и распространение
 - `support/telegram-bot/` — Telegram-бот поддержки на `requests` (long polling, без VPS и webhook): FAQ из 11 статей, чистый интерфейс с редактированием и удалением сообщений, обращения, пересылка администратору, ответы администратора, `/answer`, `/close`, `/tickets`, `/status`, `/whoami`. `bot.py` сам читает `.env` рядом с собой; шаблон — `.env.example`; запуск — `start-bot.bat`. Инструкция: `support/telegram-bot/README.md`.
-- `support/landing/` — статический лендинг версии 3.13.8 с шестью темами, актуальным описанием возможностей, установщиком `downloads/MiniLauncher-Setup.exe` (основная ссылка) и портативным EXE `downloads/MiniLauncher.exe`. `supportUrl` ведёт на Telegram-бота, `discordUrl` — на сервер MiniLauncher Support; `channelUrl` пока является заглушкой и задаётся в `support/landing/config.js`.
+- `support/landing/` — статический лендинг версии 3.13.9 с шестью темами, актуальным описанием возможностей, установщиком `downloads/MiniLauncher-Setup.exe` (основная ссылка) и портативным EXE `downloads/MiniLauncher.exe`. `supportUrl` ведёт на Telegram-бота, `discordUrl` — на сервер MiniLauncher Support; `channelUrl` пока является заглушкой и задаётся в `support/landing/config.js`.
 - Рекомендуемая схема распространения: GitHub Releases или свой сайт + Telegram-канал + бот поддержки; в `config.js` замените `supportUrl`, `channelUrl`, `githubUrl` и при необходимости `downloadUrl` на реальные. Перед публичным запуском создайте бота в `@BotFather`, заполните `support/telegram-bot/.env` (токен и `SUPPORT_ADMIN_CHAT_ID`) и не передавайте `.env` в чат или репозиторий.
 
 ## Планы на следующее обновление

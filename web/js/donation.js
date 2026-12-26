@@ -2,7 +2,7 @@
 'use strict';
 
 const DONATION_PLATFORMS = [
-  { id: 'donationalerts', name: 'DonationAlerts', note: 'Карты РФ и СНГ', url: '' },
+  { id: 'donationalerts', name: 'DonationAlerts', note: 'Карты РФ и СНГ', url: 'https://www.donationalerts.com/r/oli_4ka' },
   { id: 'kofi', name: 'Ko-fi', note: 'Зарубежные карты', url: '' },
 ];
 
@@ -29,7 +29,7 @@ function openDonateModal() {
     ? (readyCount < DONATION_PLATFORMS.length ? 'Остальные способы поддержки появятся позже.' : 'Оплата откроется в браузере на странице выбранной площадки.')
     : 'Ссылки на поддержку скоро появятся — спасибо, что интересуешься проектом.';
   openModal(`<div class="overlay" data-overlay="1"><div class="modal donate-modal" role="dialog" aria-modal="true" aria-labelledby="donateTitle">
-    <div class="modal-head"><div><h3 id="donateTitle">Поддержать проект</h3><p>Лаунчер бесплатный — спасибо за поддержку</p></div><button type="button" class="modal-close" data-close-modal title="Закрыть" aria-label="Закрыть">${icon('close')}</button></div>
+    <div class="modal-head"><div><h3 id="donateTitle">Автору на кофе</h3><p>Лаунчер бесплатный — спасибо за поддержку</p></div><button type="button" class="modal-close" data-close-modal title="Закрыть" aria-label="Закрыть">${icon('close')}</button></div>
     <div class="modal-body">
       <div class="donate-options">${DONATION_PLATFORMS.map(donationOptionHtml).join('')}</div>
       <p class="donate-note">${esc(note)}</p>
