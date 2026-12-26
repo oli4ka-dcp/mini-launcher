@@ -410,7 +410,8 @@ try {{
     Start-Sleep -Milliseconds 1200
     $startedOk = Start-LauncherOnce "попытка 1"
     if (-not $startedOk) {{
-        Start-Sleep -Seconds 4
+        Write-UpdateLog "Повторный запуск через 8 секунд"
+        Start-Sleep -Seconds 8
         $startedOk = Start-LauncherOnce "попытка 2"
     }}
     if ($startedOk) {{

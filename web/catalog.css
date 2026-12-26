@@ -47,12 +47,12 @@
 }
 .catalog-sticky .catalog-bar-2 {
   margin-bottom: 5px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   min-width: 0;
 }
 .catalog-sticky #catalogTypes {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   max-width: 100%;
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -66,7 +66,7 @@
   align-items: center;
   gap: 6px;
   flex: 0 1 238px;
-  min-width: 178px;
+  min-width: 160px;
   max-width: 260px;
   font-size: 10.5px;
   color: var(--muted);
@@ -89,6 +89,8 @@
   opacity: 0.55;
 }
 .catalog-sticky .catalog-meta {
+  width: auto;
+  flex-shrink: 0;
   margin-left: auto;
 }
 #catalogMore {
@@ -117,8 +119,16 @@
     font-size: 10.5px;
   }
   .catalog-category-pick {
-    flex: 1 1 190px;
-    min-width: 0;
-    max-width: none;
+    flex: 0 1 190px;
+    min-width: 165px;
+    max-width: 238px;
+  }
+  .catalog-sticky #catalogTypes {
+    gap: 3px;
+  }
+  .catalog-sticky #catalogTypes .chip {
+    padding-left: 7px;
+    padding-right: 7px;
+    font-size: 10.5px;
   }
 }
