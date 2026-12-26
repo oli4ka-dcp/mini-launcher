@@ -1,6 +1,6 @@
 (function () {
   var c = window.MINI_LAUNCHER_CONFIG || {};
-  var version = c.version || '3.13.3';
+  var version = c.version || '3.13.4';
   var bind = function (id, url) {
     var el = document.getElementById(id);
     if (el && url) el.setAttribute('href', url);

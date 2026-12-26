@@ -19,14 +19,14 @@
   top: calc(-1 * var(--catalog-pad-y, 14px));
   z-index: 30;
   margin: calc(-1 * var(--catalog-pad-y, 14px)) calc(-1 * var(--catalog-pad-x, 18px)) 8px;
-  padding: 0 var(--catalog-pad-x, 18px) 1px;
+  padding: 10px calc(var(--catalog-pad-x, 18px) + 6px) 8px var(--catalog-pad-x, 18px);
   background: var(--bg, #fdf9f3);
   border-bottom: 1px solid var(--line);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.07);
 }
 .catalog-top-row {
   flex-wrap: nowrap;
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 .catalog-top-row .search-box {
   flex: 1 1 160px;
@@ -46,7 +46,7 @@
   white-space: nowrap;
 }
 .catalog-sticky .catalog-bar-2 {
-  margin-bottom: 5px;
+  margin-bottom: 0;
   flex-wrap: nowrap;
   gap: 8px;
   min-width: 0;
