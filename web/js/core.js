@@ -27,7 +27,7 @@ const S = {
   page: 'home', mcVersions: null, booted: false, stateBusy: false,
   launching: new Set(), installing: new Set(), watches: new Map(), prevExit: {},
   installedByKey: new Map(), installedLoadedFor: null,
-  catalog: { source: 'modrinth', type: 'mod', query: '', sort: 'popular', category: '', categories: [], categoriesKey: '', offset: 0, total: 0, items: [], loading: false, loadingMore: false, seq: 0, error: null, note: '', installedOnly: false },
+  catalog: { source: 'modrinth', type: 'mod', query: '', sort: 'popular', category: '', categories: [], categoriesKey: '', offset: 0, total: 0, items: [], loading: false, loadingMore: false, loadMoreFailed: false, seq: 0, error: null, note: '', installedOnly: false },
   content: { data: null, tab: 'mods', loading: false },
   instanceView: null, updates: null,
   support: { configured: false, bot_online: false, direct_available: false, ticket: null, messages: [], faq: [], error: '', loading: false, sending: false, pollBusy: false, timer: null, lastCount: -1, faqSig: '' },

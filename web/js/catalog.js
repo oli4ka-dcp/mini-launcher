@@ -38,12 +38,17 @@ function canInstallItem(item) {
 }
 
 function renderCatalogCategories() {
-  const box = $('catalogCategories');
-  if (!box) return;
+  const sel = $('catalogCategory');
+  if (!sel) return;
   const C = S.catalog;
   const items = C.categories || [];
-  box.innerHTML = `<button type="button" class="chip${C.category ? '' : ' active'}" data-category="">Все категории</button>` +
-    items.map((it) => `<button type="button" class="chip${C.category === it.id ? ' active' : ''}" data-category="${esc(it.id)}" title="${esc(it.name || '')}">${esc(it.label || it.name || it.id)}</button>`).join('');
+  const current = C.category || '';
+  const active = items.find((it) => String(it.id) === String(current));
+  sel.innerHTML = '<option value="">Все категории</option>' +
+    items.map((it) => `<option value="${esc(it.id)}">${esc(it.label || it.name || it.id)}</option>`).join('');
+  sel.value = active ? current : '';
+  sel.disabled = !items.length;
+  sel.title = active ? `Категория: ${active.label || active.name || active.id}` : 'Все категории';
 }
 
 async function loadCatalogCategories(force = false) {
@@ -199,15 +204,38 @@ function renderCatalogResults() {
   more.classList.toggle('hidden', C.loading || !all.length || all.length >= C.total);
   more.disabled = !!C.loadingMore;
   more.textContent = C.loadingMore ? 'Загрузка…' : 'Показать ещё';
+  if (!C.installedOnly) scheduleCatalogAutoLoad();
+}
+
+function catalogHasMore() {
+  const C = S.catalog;
+  return S.page === 'catalog' &&
+    !C.loading && !C.loadingMore && !C.loadMoreFailed &&
+    !!C.items && C.items.length > 0 && C.items.length < C.total;
+}
+
+function maybeLoadCatalogMore() {
+  if (!catalogHasMore()) return;
+  const scroller = $('pages');
+  if (!scroller) return;
+  const left = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+  if (left <= 320) loadCatalog(false);
+}
+
+function scheduleCatalogAutoLoad() {
+  if (S.page !== 'catalog' || S.catalog.installedOnly) return;
+  requestAnimationFrame(() => { maybeLoadCatalogMore(); });
 }
 
 async function loadCatalog(reset = true) {
   const C = S.catalog;
   const inst = activeInstance();
   if (!inst) { enterCatalog(); return; }
-  if (!reset && C.loading) return;
+  if (!reset && (C.loading || C.loadingMore || C.loadMoreFailed)) return;
   if (reset) {
-    C.offset = 0; C.items = []; C.total = 0; C.error = null; C.note = '';
+    C.offset = 0; C.items = []; C.total = 0; C.error = null; C.note = ''; C.loadMoreFailed = false;
+    const scroller = $('pages');
+    if (scroller && S.page === 'catalog' && scroller.scrollTop > 0) scroller.scrollTop = 0;
   } else {
     C.offset = C.items.length;
   }
@@ -226,6 +254,7 @@ async function loadCatalog(reset = true) {
     C.error = null;
     C.loading = false;
     C.loadingMore = false;
+    C.loadMoreFailed = false;
     renderCatalogResults();
   } catch (e) {
     if (seq !== C.seq) return;
@@ -233,9 +262,11 @@ async function loadCatalog(reset = true) {
     C.loadingMore = false;
     if (C.items.length) {
       C.error = null;
+      C.loadMoreFailed = !reset;
       toast(e.message || String(e), 'error', 6500);
     } else {
       C.error = e.message || String(e);
+      C.loadMoreFailed = false;
     }
     renderCatalogResults();
   }
@@ -306,11 +337,9 @@ function bindCatalogEvents() {
     loadCatalogCategories().catch(() => {});
     loadCatalog(true);
   });
-  const catBox = $('catalogCategories');
-  if (catBox) catBox.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-category]');
-    if (!b) return;
-    const value = b.dataset.category || '';
+  const catSel = $('catalogCategory');
+  if (catSel) catSel.addEventListener('change', (e) => {
+    const value = e.target.value || '';
     if (value === S.catalog.category) return;
     S.catalog.category = value;
     updateCatalogControlsUI();
@@ -348,7 +377,16 @@ function bindCatalogEvents() {
     si.focus();
   });
 
-  $('catalogMore').addEventListener('click', () => loadCatalog(false));
+  $('catalogMore').addEventListener('click', () => {
+    S.catalog.loadMoreFailed = false;
+    loadCatalog(false);
+  });
+  const scroller = $('pages');
+  if (scroller) {
+    scroller.addEventListener('scroll', () => {
+      if (S.page === 'catalog') maybeLoadCatalogMore();
+    }, { passive: true });
+  }
 
   $('catalogGrid').addEventListener('click', (e) => {
     const card = e.target.closest('.mod-card[data-uid]');

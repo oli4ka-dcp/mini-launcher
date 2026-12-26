@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="auth.css">
   <link rel="stylesheet" href="sidebar.css">
   <link rel="stylesheet" href="support.css">
+  <link rel="stylesheet" href="catalog.css">
   <script src="js/theme-init.js"></script>
 </head>
 <body>
@@ -50,7 +51,7 @@
     <div class="brand">
       <img class="brand-logo" src="assets/icon.png" alt="">
       <div class="brand-text"><b>мини</b><span>лаунчер</span></div>
-      <span class="brand-ver">3.12.0</span>
+      <span class="brand-ver">3.13.0</span>
     </div>
 
     <button class="profile-row" id="profileCard" type="button" title="Изменить офлайн-никнейм">
@@ -70,7 +71,7 @@
       <button type="button" class="nav-btn" data-page="support"><svg class="ic"><use href="#i-info"></use></svg><span>Поддержка</span></button>
     </nav>
 
-    <div class="side-foot"><span>v3.12.0</span><span id="footSize">—</span></div>
+    <div class="side-foot"><span>v3.13.0</span><span id="footSize">—</span></div>
   </aside>
 
   <main class="main">
@@ -164,36 +165,38 @@
 
       <!-- ===== КАТАЛОГ ===== -->
       <section class="page" id="page-catalog">
-        <div class="toolbar">
-          <div class="search-box">
-            <svg class="ic"><use href="#i-search"></use></svg>
-            <input type="text" id="catalogSearch" placeholder="Найти мод…" autocomplete="off" spellcheck="false">
-            <button type="button" class="search-clear hidden" id="catalogClear" title="Очистить"><svg class="ic"><use href="#i-close"></use></svg></button>
+        <div class="catalog-sticky" id="catalogSticky">
+          <div class="toolbar catalog-top-row">
+            <div class="search-box">
+              <svg class="ic"><use href="#i-search"></use></svg>
+              <input type="text" id="catalogSearch" placeholder="Найти мод…" autocomplete="off" spellcheck="false">
+              <button type="button" class="search-clear hidden" id="catalogClear" title="Очистить"><svg class="ic"><use href="#i-close"></use></svg></button>
+            </div>
+            <div class="segmented" id="sourceSwitch" role="tablist" aria-label="Источник каталога">
+              <button type="button" class="active" data-source="modrinth">Modrinth</button>
+              <button type="button" data-source="curseforge">CurseForge</button>
+            </div>
+            <select id="catalogSort" class="select" title="Сортировка">
+              <option value="popular">Популярные</option>
+              <option value="downloads">Больше скачиваний</option>
+              <option value="updated">Обновлённые</option>
+              <option value="newest">Новые</option>
+              <option value="relevance">По релевантности</option>
+            </select>
+            <label class="check-inline catalog-installed-check"><input type="checkbox" id="catalogInstalledOnly"><span>Установленные</span></label>
           </div>
-          <select id="catalogSort" class="select" title="Сортировка">
-            <option value="popular">Популярные</option>
-            <option value="downloads">Больше скачиваний</option>
-            <option value="updated">Обновлённые</option>
-            <option value="newest">Новые</option>
-            <option value="relevance">По релевантности</option>
-          </select>
-          <label class="check-inline"><input type="checkbox" id="catalogInstalledOnly"><span>Установленные</span></label>
-        </div>
-        <div class="catalog-bar-2">
-          <div class="segmented" id="sourceSwitch" role="tablist" aria-label="Источник каталога">
-            <button type="button" class="active" data-source="modrinth">Modrinth</button>
-            <button type="button" data-source="curseforge">CurseForge</button>
+          <div class="catalog-bar-2">
+            <div class="chips" id="catalogTypes">
+              <button type="button" class="chip active" data-type="mod">Моды</button>
+              <button type="button" class="chip" data-type="resourcepack">Ресурспаки</button>
+              <button type="button" class="chip" data-type="shader">Шейдеры</button>
+            </div>
+            <label class="catalog-category-pick" for="catalogCategory" title="Фильтр по категории">
+              <span>Категория</span>
+              <select id="catalogCategory" class="select" aria-label="Категория"></select>
+            </label>
+            <span class="catalog-meta" id="catalogMeta"></span>
           </div>
-          <div class="chips" id="catalogTypes">
-            <button type="button" class="chip active" data-type="mod">Моды</button>
-            <button type="button" class="chip" data-type="resourcepack">Ресурспаки</button>
-            <button type="button" class="chip" data-type="shader">Шейдеры</button>
-          </div>
-          <span class="catalog-meta" id="catalogMeta"></span>
-        </div>
-        <div class="catalog-category-bar">
-          <span class="catalog-category-label">Категория</span>
-          <div class="chips" id="catalogCategories"></div>
         </div>
         <div class="catalog-context">
           <span class="context-line" id="catalogSub">Выберите инстанс в боковой панели</span>
@@ -334,7 +337,7 @@
           </div>
 
           <div class="panel settings-card settings-wide" id="appUpdateCard">
-            <div class="panel-head"><div><h3>Обновления лаунчера</h3><p>Проверка новой версии и обновление по кнопке</p></div><span class="badge" id="appUpdateBadge">3.12.0</span></div>
+            <div class="panel-head"><div><h3>Обновления лаунчера</h3><p>Проверка новой версии и обновление по кнопке</p></div><span class="badge" id="appUpdateBadge">3.13.0</span></div>
             <div class="update-row">
               <div class="inline-status" id="appUpdateStatus">—</div>
               <div class="update-actions"><button type="button" class="btn btn-secondary btn-sm" id="btnCheckUpdate"><svg class="ic"><use href="#i-refresh"></use></svg><span>Проверить обновления</span></button><button type="button" class="btn btn-primary btn-sm hidden" id="btnInstallUpdate"><svg class="ic"><use href="#i-download"></use></svg><span>Скачать и обновить</span></button></div>
@@ -345,7 +348,7 @@
 
           <div class="panel settings-card settings-wide">
             <div class="about-row">
-              <div class="about-brand"><img src="assets/icon.png" alt=""><div><b>Мини-Лаунчер <span id="aboutVersion">3.12.0</span></b><small id="aboutSize">—</small><small id="aboutData" class="mono">—</small></div></div>
+              <div class="about-brand"><img src="assets/icon.png" alt=""><div><b>Мини-Лаунчер <span id="aboutVersion">3.13.0</span></b><small id="aboutSize">—</small><small id="aboutData" class="mono">—</small></div></div>
               <button type="button" class="btn btn-secondary btn-sm" id="btnOpenData"><svg class="ic"><use href="#i-folder-open"></use></svg><span>Папка данных</span></button>
             </div>
           </div>
