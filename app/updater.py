@@ -350,6 +350,47 @@ $bak = {bak_q}
 $version = {version_q}
 $log = {log_q}
 function Write-UpdateLog([string]$text) {{ try {{ Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + "] " + $text) -Encoding UTF8 }} catch {{ }} }}
+function Start-LauncherOnce([string]$label) {{
+    $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -PassThru -ErrorAction Stop
+    $deadline = (Get-Date).AddSeconds(10)
+    while ((Get-Date) -lt $deadline) {{
+        Start-Sleep -Milliseconds 400
+        $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+        if (-not $proc) {{
+            Write-UpdateLog ("Лаунчер завершился до открытия окна (" + $label + ")")
+            return $false
+        }}
+        $candidates = @($proc)
+        try {{
+            Get-CimInstance Win32_Process -Filter ("ParentProcessId=" + $p.Id) -ErrorAction SilentlyContinue | ForEach-Object {{
+                $childProc = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+                if ($childProc) {{ $candidates += $childProc }}
+            }}
+        }} catch {{ }}
+        foreach ($cand in $candidates) {{
+            $title = ''
+            try {{ $title = [string]$cand.MainWindowTitle }} catch {{ }}
+            if ($title -match '^(Error|Ошибка)$') {{
+                Write-UpdateLog ("Ошибка запуска новой версии (" + $label + "): " + $title + ". Закрываю окно ошибки и повторяю")
+                try {{
+                    foreach ($c in $candidates) {{ Stop-Process -Id $c.Id -Force -ErrorAction SilentlyContinue }}
+                }} catch {{ }}
+                return $false
+            }}
+            if ($title) {{
+                Write-UpdateLog ("Новый лаунчер запущен, PID " + $cand.Id + " (" + $label + ")")
+                return $true
+            }}
+        }}
+    }}
+    $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+    if (-not $proc) {{
+        Write-UpdateLog ("Лаунчер завершился во время запуска (" + $label + ")")
+        return $false
+    }}
+    Write-UpdateLog ("Новый лаунчер запущен, PID " + $p.Id + " (" + $label + ", окно ещё загружается)")
+    return $true
+}}
 Write-UpdateLog "Ожидание завершения лаунчера PID $pidToWait"
 for ($i = 0; $i -lt 240; $i++) {{
     if (-not (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue)) {{ break }}
@@ -366,31 +407,46 @@ try {{
     Copy-Item -LiteralPath $new -Destination $exe -Force
     Write-UpdateLog "Новый EXE скопирован"
     Unblock-File -LiteralPath $exe -ErrorAction SilentlyContinue
-    if ($version) {{
-        try {{
-            $installDir = Split-Path -Parent $exe
-            $uninstallRoot = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
-            if (Test-Path -LiteralPath $uninstallRoot) {{
-                Get-ChildItem -LiteralPath $uninstallRoot -ErrorAction SilentlyContinue | ForEach-Object {{
-                    $props = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue
-                    $loc = [string]$props.InstallLocation
-                    if ($loc) {{
-                        try {{
-                            $a = [IO.Path]::GetFullPath($loc.Trim()).TrimEnd('\\')
-                            $b = [IO.Path]::GetFullPath($installDir).TrimEnd('\\')
-                            if ($a.Equals($b, [StringComparison]::OrdinalIgnoreCase)) {{
-                                Set-ItemProperty -LiteralPath $_.PSPath -Name DisplayVersion -Value $version -ErrorAction SilentlyContinue
-                                Set-ItemProperty -LiteralPath $_.PSPath -Name DisplayIcon -Value ($exe + ',0') -ErrorAction SilentlyContinue
-                                Write-UpdateLog ("Обновлена версия в списке приложений: " + $version)
-                            }}
-                        }} catch {{ }}
+    Start-Sleep -Milliseconds 1200
+    $startedOk = Start-LauncherOnce "попытка 1"
+    if (-not $startedOk) {{
+        Start-Sleep -Seconds 4
+        $startedOk = Start-LauncherOnce "попытка 2"
+    }}
+    if ($startedOk) {{
+        if ($version) {{
+            try {{
+                $installDir = Split-Path -Parent $exe
+                $uninstallRoot = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+                if (Test-Path -LiteralPath $uninstallRoot) {{
+                    Get-ChildItem -LiteralPath $uninstallRoot -ErrorAction SilentlyContinue | ForEach-Object {{
+                        $props = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue
+                        $loc = [string]$props.InstallLocation
+                        if ($loc) {{
+                            try {{
+                                $a = [IO.Path]::GetFullPath($loc.Trim()).TrimEnd('\\')
+                                $b = [IO.Path]::GetFullPath($installDir).TrimEnd('\\')
+                                if ($a.Equals($b, [StringComparison]::OrdinalIgnoreCase)) {{
+                                    Set-ItemProperty -LiteralPath $_.PSPath -Name DisplayVersion -Value $version -ErrorAction SilentlyContinue
+                                    Set-ItemProperty -LiteralPath $_.PSPath -Name DisplayIcon -Value ($exe + ',0') -ErrorAction SilentlyContinue
+                                    Write-UpdateLog ("Обновлена версия в списке приложений: " + $version)
+                                }}
+                            }} catch {{ }}
+                        }}
                     }}
                 }}
-            }}
-        }} catch {{ Write-UpdateLog ("Не удалось обновить запись в списке приложений: " + $_.Exception.Message) }}
+            }} catch {{ Write-UpdateLog ("Не удалось обновить запись в списке приложений: " + $_.Exception.Message) }}
+        }}
+    }} else {{
+        Write-UpdateLog "Новая версия не запустилась после двух попыток — восстанавливаю предыдущую"
+        if (Test-Path -LiteralPath $exe) {{ Remove-Item -LiteralPath $exe -Force -ErrorAction SilentlyContinue }}
+        if (Test-Path -LiteralPath $bak) {{
+            Move-Item -LiteralPath $bak -Destination $exe -Force
+            Unblock-File -LiteralPath $exe -ErrorAction SilentlyContinue
+            Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -ErrorAction SilentlyContinue
+            Write-UpdateLog "Восстановлена предыдущая версия"
+        }}
     }}
-    $started = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -PassThru -ErrorAction Stop
-    Write-UpdateLog ("Новый лаунчер запущен, PID " + $started.Id)
 }} catch {{
     Write-UpdateLog ("Ошибка: " + $_.Exception.Message)
     try {{
