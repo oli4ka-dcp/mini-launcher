@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>Мини-Лаунчер</title>
+  <link rel="icon" href="assets/icon.png">
+  <link id="themeStyles" rel="stylesheet" href="themes/cream-graphite.css">
+  <link rel="stylesheet" href="theme-picker.css">
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="sidebar.css">
+  <link rel="stylesheet" href="support.css">
+  <script src="js/theme-init.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5v-9Z"/></symbol>
+  <symbol id="i-catalog" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.2"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2.5 3.5 7v10l8.5 4.5L20.5 17V7L12 2.5Z"/><path d="m3.5 7 8.5 4.5L20.5 7"/><path d="M12 11.5v10"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h7M15 18h5"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.6-4 3.8-6 7.5-6s6.9 2 7.5 6"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h5M11 16.5h5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14.5 7.5 2 2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4L20 15"/><path d="M20 20v-5h-5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9L18 7M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+  <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 9.5v4.5M12 17h.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2.5 14.2 9l6.3 3-6.3 3L12 21.5 9.8 15 3.5 12l6.3-3L12 2.5Z"/></symbol>
+  <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M3 8V6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h7A1.5 1.5 0 0 1 19.5 8.5V10"/><path d="M3 10h18.2a.8.8 0 0 1 .8 1l-1.6 7.2a2 2 0 0 1-2 1.6H4.8a1.8 1.8 0 0 1-1.8-1.8V10Z"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="m7 9 3 3-3 3M12.5 15H17"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+</svg>
+
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="brand-logo" src="assets/icon.png" alt="">
+      <div class="brand-text"><b>мини</b><span>лаунчер</span></div>
+      <span class="brand-ver">3.10.0</span>
+    </div>
+
+    <button class="profile-row" id="profileCard" type="button" title="Изменить офлайн-никнейм">
+      <span class="avatar" id="profileAvatar">S</span>
+      <span class="profile-meta"><strong id="profileName">Steve</strong><small><i class="dot"></i> <span id="profileMode">офлайн-профиль</span></small></span>
+      <svg class="ic ic-muted"><use href="#i-edit"></use></svg>
+    </button>
+
+    <nav class="nav" id="mainNav" aria-label="Разделы">
+      <button type="button" class="nav-btn active" data-page="home"><svg class="ic"><use href="#i-play"></use></svg><span>Играть</span></button>
+      <button type="button" class="nav-btn" data-page="catalog"><svg class="ic"><use href="#i-catalog"></use></svg><span>Каталог</span></button>
+      <button type="button" class="nav-btn" data-page="instances"><svg class="ic"><use href="#i-cube"></use></svg><span>Инстансы</span><b class="nav-count" id="navInstancesCount">0</b></button>
+      <button type="button" class="nav-btn" data-page="settings"><svg class="ic"><use href="#i-settings"></use></svg><span>Настройки</span></button>
+      <div class="nav-sep"></div>
+      <button type="button" class="nav-btn" data-page="skins"><svg class="ic"><use href="#i-user"></use></svg><span>Скины</span></button>
+      <button type="button" class="nav-btn" data-page="servers"><svg class="ic"><use href="#i-server"></use></svg><span>Серверы</span></button>
+      <button type="button" class="nav-btn" data-page="support"><svg class="ic"><use href="#i-info"></use></svg><span>Поддержка</span></button>
+    </nav>
+
+    <div class="side-foot"><span>v3.10.0</span><span id="footSize">—</span></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="top-title"><h1 id="crumbPage">Играть</h1><span id="topContext">—</span></div>
+      <div class="top-actions"><button type="button" class="btn btn-secondary btn-sm hidden" id="btnAppUpdate" title="Доступно обновление лаунчера"><svg class="ic"><use href="#i-download"></use></svg><span id="btnAppUpdateLabel">Обновление</span></button><button type="button" class="btn btn-ghost btn-sm" id="btnSupport" title="Открыть вкладку поддержки"><svg class="ic"><use href="#i-info"></use></svg><span>Поддержка</span></button><button type="button" class="btn btn-ghost btn-sm" id="btnTopFolder" title="Открыть папку активного инстанса"><svg class="ic"><use href="#i-folder-open"></use></svg><span>Папка</span></button></div>
+    </header>
+
+    <div class="pages" id="pages">
+      <!-- ===== ИГРАТЬ ===== -->
+      <section class="page active" id="page-home">
+        <div id="homeEmpty" class="panel empty hidden">
+          <img class="empty-pixel" src="assets/block.png" alt="">
+          <h2>Создайте первый инстанс</h2>
+          <p>Инстанс — отдельная версия Minecraft со своими модами, ресурспаками, шейдерами и мирами. Для тестов доступен офлайн-вход, а игра запускается без консольного окна.</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-primary" id="btnEmptyCreate"><svg class="ic"><use href="#i-plus"></use></svg><span>Создать инстанс</span></button>
+            <button type="button" class="btn btn-secondary" id="btnEmptyFabric">Fabric 1.21.1</button>
+          </div>
+        </div>
+
+        <div id="homeContent" class="hidden">
+          <div class="inst-strip" id="hero">
+            <div class="inst-thumb"><img src="assets/block.png" alt=""></div>
+            <div class="inst-main">
+              <div class="inst-title-line"><h2 id="heroName">—</h2><div class="hero-badges" id="heroBadges"></div></div>
+              <p class="hero-desc" id="heroDesc"></p>
+              <div class="hero-status" id="heroStatus"></div>
+            </div>
+            <div class="hero-cta">
+              <button type="button" class="btn btn-play" id="btnPlay"><span class="play-ic"><svg class="ic"><use href="#i-play"></use></svg></span><span id="btnPlayLabel">Играть</span></button>
+              <button type="button" class="btn btn-stop hidden" id="btnStop"><svg class="ic"><use href="#i-stop"></use></svg><span>Остановить</span></button>
+            </div>
+          </div>
+
+          <div class="home-stats" id="homeStats"></div>
+
+          <div class="home-tools">
+            <div class="home-folders" id="homeFolders">
+              <button type="button" class="tool-btn" data-folder=""><svg class="ic"><use href="#i-folder-open"></use></svg><span>Инстанс</span></button>
+              <button type="button" class="tool-btn" data-folder="mods"><svg class="ic"><use href="#i-folder"></use></svg><span>Моды</span></button>
+              <button type="button" class="tool-btn" data-folder="resourcepacks"><svg class="ic"><use href="#i-folder"></use></svg><span>Ресурспаки</span></button>
+              <button type="button" class="tool-btn" data-folder="shaderpacks"><svg class="ic"><use href="#i-folder"></use></svg><span>Шейдеры</span></button>
+              <button type="button" class="tool-btn" data-folder="saves"><svg class="ic"><use href="#i-folder"></use></svg><span>Миры</span></button>
+            </div>
+            <div class="home-tools-right">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnHomeLog"><svg class="ic"><use href="#i-terminal"></use></svg><span>Лог</span></button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnHomeCloseFolders"><svg class="ic"><use href="#i-close"></use></svg><span>Закрыть папки</span></button>
+            </div>
+          </div>
+
+          <div class="panel quick-panel">
+            <div class="panel-head">
+              <h3>Быстрый запуск</h3>
+              <span class="panel-sub" id="homeFolderPath">—</span>
+              <button type="button" class="btn btn-ghost btn-xs" id="btnQuickAdvanced"><svg class="ic"><use href="#i-settings"></use></svg><span>Все настройки</span></button>
+            </div>
+            <div class="quick-grid">
+              <div class="quick-item quick-mem">
+                <div class="quick-label"><label for="quickMemory">Память</label><b id="quickMemoryVal">2048 МБ</b></div>
+                <input type="range" id="quickMemory" min="512" max="16384" step="256" value="2048" class="range">
+                <div class="range-scale"><span>512 МБ</span><span id="quickMemoryMax">12 ГБ</span></div>
+              </div>
+              <div class="quick-item">
+                <label for="quickJava">Java</label>
+                <select id="quickJava" class="select"></select>
+                <small id="quickJavaHint">Авто — подберём совместимую версию</small>
+              </div>
+              <div class="quick-item">
+                <label>Окно</label>
+                <div class="inline-controls">
+                  <label class="switch" title="Своё разрешение"><input type="checkbox" id="quickResEnabled"><span></span></label>
+                  <input type="number" id="quickResW" class="input input-mini" min="320" max="7680" step="1" value="1280" title="Ширина">
+                  <span class="times">×</span>
+                  <input type="number" id="quickResH" class="input input-mini" min="240" max="4320" step="1" value="720" title="Высота">
+                </div>
+                <label class="check-line tiny"><input type="checkbox" id="quickFullscreen"><span>Полноэкранный режим</span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="home-bottom">
+            <div class="home-tips" id="homeTips"></div>
+            <div class="home-cta-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnHomeCatalog"><svg class="ic"><use href="#i-catalog"></use></svg><span>Каталог</span></button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnHomeContent"><svg class="ic"><use href="#i-layers"></use></svg><span>Содержимое</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== КАТАЛОГ ===== -->
+      <section class="page" id="page-catalog">
+        <div class="toolbar">
+          <div class="search-box">
+            <svg class="ic"><use href="#i-search"></use></svg>
+            <input type="text" id="catalogSearch" placeholder="Найти мод…" autocomplete="off" spellcheck="false">
+            <button type="button" class="search-clear hidden" id="catalogClear" title="Очистить"><svg class="ic"><use href="#i-close"></use></svg></button>
+          </div>
+          <select id="catalogSort" class="select" title="Сортировка">
+            <option value="popular">Популярные</option>
+            <option value="downloads">Больше скачиваний</option>
+            <option value="updated">Обновлённые</option>
+            <option value="newest">Новые</option>
+            <option value="relevance">По релевантности</option>
+          </select>
+          <label class="check-inline"><input type="checkbox" id="catalogInstalledOnly"><span>Установленные</span></label>
+        </div>
+        <div class="catalog-bar-2">
+          <div class="segmented" id="sourceSwitch" role="tablist" aria-label="Источник каталога">
+            <button type="button" class="active" data-source="modrinth">Modrinth</button>
+            <button type="button" data-source="curseforge">CurseForge</button>
+          </div>
+          <div class="chips" id="catalogTypes">
+            <button type="button" class="chip active" data-type="mod">Моды</button>
+            <button type="button" class="chip" data-type="resourcepack">Ресурспаки</button>
+            <button type="button" class="chip" data-type="shader">Шейдеры</button>
+          </div>
+          <span class="catalog-meta" id="catalogMeta"></span>
+        </div>
+        <div class="catalog-context">
+          <span class="context-line" id="catalogSub">Выберите инстанс в боковой панели</span>
+          <label class="target-pick" title="Файлы будут скачаны только в папку выбранного инстанса">
+            <span>Установка в</span>
+            <select id="catalogInstanceSelect" class="select"></select>
+          </label>
+        </div>
+        <div id="catalogNotice" class="notice hidden"></div>
+        <div id="catalogGrid" class="catalog-grid"></div>
+        <div id="catalogEmpty" class="panel empty hidden"></div>
+        <div class="center"><button type="button" class="btn btn-secondary btn-sm hidden" id="catalogMore">Показать ещё</button></div>
+      </section>
+
+      <!-- ===== ИНСТАНСЫ ===== -->
+      <section class="page" id="page-instances">
+        <div class="toolbar" id="instancesListBar">
+          <div class="context-line" style="margin:0">Отдельная папка .minecraft, версия, загрузчик и контент у каждого инстанса.</div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnNewInstance"><svg class="ic"><use href="#i-plus"></use></svg><span>Новый инстанс</span></button>
+        </div>
+        <div id="instancesEmpty" class="panel empty hidden">
+          <img class="empty-pixel" src="assets/block.png" alt="">
+          <h3>Инстансов пока нет</h3>
+          <p>Создайте чистый Vanilla или сборку с Fabric, Forge, NeoForge либо Quilt. Скачивание начнётся при первом запуске.</p>
+          <button type="button" class="btn btn-primary" id="btnEmptyCreate2"><svg class="ic"><use href="#i-plus"></use></svg><span>Создать инстанс</span></button>
+        </div>
+        <div id="instancesListWrap"><div id="instancesGrid" class="instances-grid"></div></div>
+        <div id="instancesView" class="inst-view hidden"></div>
+      </section>
+
+      <!-- ===== НАСТРОЙКИ ===== -->
+      <section class="page" id="page-settings">
+        <div class="toolbar">
+          <div class="context-line" style="margin:0">Профиль, Java, память, каталог и данные приложения</div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnSaveSettings"><svg class="ic"><use href="#i-check"></use></svg><span>Сохранить настройки</span></button>
+        </div>
+        <div class="panel theme-panel">
+          <div class="panel-head">
+            <div><h3>Оформление</h3><p>Тема применяется сразу и сохраняется для следующих запусков</p></div>
+            <span class="badge accent">6 тем</span>
+          </div>
+          <div class="theme-options" id="themeOptions" role="radiogroup" aria-label="Тема оформления">
+            <button type="button" class="theme-option" data-theme="cream" role="radio" aria-checked="false">
+              <span class="theme-swatch cream" aria-hidden="true"></span>
+              <span class="theme-text"><strong>Бело-тёмно-коричневый</strong><small>Светлый фон, очень тёмно-коричневый каркас, янтарный акцент</small></span>
+            </button>
+            <button type="button" class="theme-option" data-theme="graphite" role="radio" aria-checked="false">
+              <span class="theme-swatch graphite" aria-hidden="true"></span>
+              <span class="theme-text"><strong>Графит и лёд</strong><small>Холодный тёмный графит, голубые и синие акценты, прохладное стекло</small></span>
+            </button>
+            <button type="button" class="theme-option" data-theme="night" role="radio" aria-checked="false">
+              <span class="theme-swatch night" aria-hidden="true"></span>
+              <span class="theme-text"><strong>Ночной синий</strong><small>Глубокий тёмно-синий фон, индиго-фиолетовые акценты с бирюзой</small></span>
+            </button>
+            <button type="button" class="theme-option" data-theme="forest" role="radio" aria-checked="false">
+              <span class="theme-swatch forest" aria-hidden="true"></span>
+              <span class="theme-text"><strong>Тёмный лес</strong><small>Хвойный фон, мятный акцент и мягкие зелёные блики</small></span>
+            </button>
+            <button type="button" class="theme-option" data-theme="sunset" role="radio" aria-checked="false">
+              <span class="theme-swatch sunset" aria-hidden="true"></span>
+              <span class="theme-text"><strong>Закат</strong><small>Сливовый вечер, коралловый акцент и тёплое свечение</small></span>
+            </button>
+            <button type="button" class="theme-option" data-theme="neon" role="radio" aria-checked="false">
+              <span class="theme-swatch neon" aria-hidden="true"></span>
+              <span class="theme-text"><strong>Неон</strong><small>Тёмный киберпанк, ярко-розовый акцент и бирюзовые блики</small></span>
+            </button>
+          </div>
+          <div class="inline-status" id="themeStatus"></div>
+        </div>
+        <div class="panel settings-card ms-auth-panel">
+          <div class="panel-head">
+            <div><h3>Аккаунт Microsoft</h3><p>Официальный вход для лицензионного Minecraft Java Edition</p></div>
+            <span class="badge" id="msAuthBadge">не подключён</span>
+          </div>
+          <div id="msAuthSignedOut">
+            <p class="ms-auth-lead">Войдите через Microsoft, чтобы играть на серверах с проверкой лицензии. Пароль Microsoft вводится только на сайте Microsoft — лаунчер его не видит.</p>
+            <div class="ms-auth-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btnMsLogin">Войти через Microsoft</button>
+            </div>
+          </div>
+          <div id="msAuthSignedIn" class="hidden">
+            <div class="ms-account-row">
+              <span class="ms-account-avatar" id="msAccountAvatar">M</span>
+              <div class="ms-account-info"><b id="msAccountName">—</b><small id="msAccountId">—</small></div>
+              <span class="badge accent">лицензия</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnMsLogout">Выйти</button>
+            </div>
+            <label class="check-line ms-use-line"><input type="checkbox" id="msAuthUse"><span>Запускать игры через этот аккаунт Microsoft</span></label>
+          </div>
+          <div class="inline-status" id="msAuthMsg"></div>
+          <div id="msLoginBox" class="ms-login-box hidden">
+            <div class="ms-login-title">Вход через Microsoft</div>
+            <div class="ms-login-code" id="msLoginCode">—</div>
+            <div class="ms-login-hint">Откройте страницу Microsoft и введите этот код. Пароль Microsoft вводится только на сайте Microsoft.</div>
+            <div class="ms-login-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btnMsOpen">Открыть страницу входа</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnMsCopy">Скопировать код</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnMsCancel">Отмена</button>
+            </div>
+            <div class="inline-status" id="msLoginStatus"></div>
+          </div>
+          <details class="adv-details ms-client-details">
+            <summary>Настройка для владельца лаунчера (Client ID)</summary>
+            <div class="field">
+              <label for="msClientId">Client ID приложения Microsoft Azure</label>
+              <div class="input-row"><input type="text" id="msClientId" class="input" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" spellcheck="false"><button type="button" class="btn btn-secondary btn-sm" id="btnMsSaveClient">Сохранить</button></div>
+              <small>Публичный идентификатор приложения (не секрет). Нужен для входа через Microsoft; инструкция — в README.</small>
+              <div class="inline-status" id="msClientStatus"></div>
+            </div>
+          </details>
+        </div>
+        <div class="settings-grid">
+          <div class="panel settings-card">
+            <div class="panel-head"><h3>Офлайн-профиль</h3><span class="panel-sub">одиночная игра и online-mode=false</span></div>
+            <div class="field"><label for="setNickname">Никнейм</label><input type="text" id="setNickname" class="input" maxlength="16" placeholder="Steve" autocomplete="off" spellcheck="false"><small>3–16 символов: латиница, цифры и «_».</small></div>
+            <div class="field"><label for="setMemory">Память по умолчанию</label><div class="range-line"><input type="range" id="setMemory" class="range" min="512" max="16384" step="256" value="2048"><b id="setMemoryVal">2048 МБ</b></div><small id="setMemoryHint"></small></div>
+          </div>
+
+          <div class="panel settings-card">
+            <div class="panel-head"><h3>Java</h3><span class="panel-sub">автоподбор или Temurin JRE</span></div>
+            <div class="field"><label for="setJavaPath">Своя Java (необязательно)</label><div class="input-row"><input type="text" id="setJavaPath" class="input" placeholder="Авто — пусто" autocomplete="off" spellcheck="false"><button type="button" class="btn btn-secondary btn-sm" id="btnTestJava">Проверить</button><button type="button" class="btn btn-ghost btn-sm icon-btn" id="btnFindJava" title="Найти установленные Java"><svg class="ic"><use href="#i-refresh"></use></svg></button></div><div id="javaStatus" class="inline-status"></div></div>
+            <label class="check-line"><input type="checkbox" id="setAutoJava"><span>Скачивать Java автоматически, если подходящей нет</span></label>
+            <div class="java-list" id="javaList"></div>
+          </div>
+
+          <div class="panel settings-card">
+            <div class="panel-head"><h3>Запуск игры</h3><span class="panel-sub">поведение лаунчера</span></div>
+            <label class="check-line"><input type="checkbox" id="setKeepOpen"><span>Оставлять лаунчер открытым после запуска</span></label>
+            <label class="check-line"><input type="checkbox" id="setMinimize"><span>Сворачивать лаунчер при запуске игры</span></label>
+            <div class="note-line"><svg class="ic"><use href="#i-info"></use></svg><span>Minecraft запускается через <code>javaw.exe</code> без консольного окна. Вывод пишется в лог игры.</span></div>
+          </div>
+
+          <div class="panel settings-card">
+            <div class="panel-head"><h3>Каталог CurseForge</h3><span class="badge" id="cfMode">прокси</span></div>
+            <div class="field"><label for="setCfKey">Свой API-ключ (необязательно)</label><input type="password" id="setCfKey" class="input" placeholder="Пусто — публичный прокси" autocomplete="off" spellcheck="false"><small>Ключ хранится локально и отправляется только на api.curseforge.com.</small></div>
+            <div class="field"><label for="setCfProxy">Адрес API-прокси</label><input type="text" id="setCfProxy" class="input" placeholder="https://api.curse.tools/v1/cf" autocomplete="off" spellcheck="false"></div>
+            <div class="input-row"><button type="button" class="btn btn-secondary btn-sm" id="btnTestCf"><svg class="ic"><use href="#i-refresh"></use></svg><span>Проверить CurseForge</span></button><span id="cfStatus" class="inline-status"></span></div>
+          </div>
+
+          <div class="panel settings-card settings-wide" id="appUpdateCard">
+            <div class="panel-head"><div><h3>Обновления лаунчера</h3><p>Проверка новой версии и обновление по кнопке</p></div><span class="badge" id="appUpdateBadge">3.10.0</span></div>
+            <div class="update-row">
+              <div class="inline-status" id="appUpdateStatus">—</div>
+              <div class="update-actions"><button type="button" class="btn btn-secondary btn-sm" id="btnCheckUpdate"><svg class="ic"><use href="#i-refresh"></use></svg><span>Проверить обновления</span></button><button type="button" class="btn btn-primary btn-sm hidden" id="btnInstallUpdate"><svg class="ic"><use href="#i-download"></use></svg><span>Скачать и обновить</span></button></div>
+            </div>
+            <details class="adv-details update-history-details" id="updateHistoryDetails"><summary>История версий</summary><div class="update-history" id="updateHistoryList"></div></details>
+            <details class="adv-details update-feed-details"><summary>Источник обновлений (latest.json)</summary><div class="field"><label for="setUpdateUrl">Ссылка на манифест обновлений</label><input type="text" id="setUpdateUrl" class="input" placeholder="https://example.ru/updates/latest.json" autocomplete="off" spellcheck="false"><small>Файл latest.json на лендинге или GitHub Pages: версия, ссылка на EXE и SHA-256. Для локального теста можно задать переменную MINI_LAUNCHER_UPDATE_URL.</small></div></details>
+          </div>
+
+          <div class="panel settings-card settings-wide">
+            <div class="about-row">
+              <div class="about-brand"><img src="assets/icon.png" alt=""><div><b>Мини-Лаунчер <span id="aboutVersion">3.10.0</span></b><small id="aboutSize">—</small><small id="aboutData" class="mono">—</small></div></div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnOpenData"><svg class="ic"><use href="#i-folder-open"></use></svg><span>Папка данных</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== СКИНЫ ===== -->
+      <section class="page" id="page-skins">
+        <div class="skins-layout">
+          <div class="panel skins-profile-card">
+            <div class="panel-head">
+              <div><h3>Скин Ely.by</h3><p>Один ник для офлайн-профиля и Ely.by</p></div>
+              <span class="badge accent">Ely.by</span>
+            </div>
+            <div class="field">
+              <label for="skinNickname">Ник в офлайн-профиле и на Ely.by</label>
+              <div class="skins-nick-row">
+                <input type="text" id="skinNickname" class="input" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Например, Steve">
+                <button type="button" class="btn btn-primary btn-sm" id="btnSkinSave">Сохранить</button>
+                <button type="button" class="btn btn-secondary btn-sm icon-btn" id="btnSkinLookup" title="Проверить скин на Ely.by"><svg class="ic"><use href="#i-refresh"></use></svg></button>
+              </div>
+              <small>Скин и плащ загружаются в аккаунт Ely.by с этим ником. Здесь ник сохраняется и для офлайн-профиля Minecraft.</small>
+            </div>
+            <label class="check-line tiny"><input type="checkbox" id="skinSyncInstances" checked> Один ник во всех инстансах (сбросить индивидуальные ники)</label>
+            <label class="check-line tiny"><input type="checkbox" id="skinAutoSetup" checked> Сразу установить CustomSkinLoader в подходящие инстансы</label>
+            <div id="skinMsg" class="inline-status"></div>
+            <div class="note-line"><svg class="ic"><use href="#i-info"></use></svg><span>Скин в игре появится, если CustomSkinLoader включён, загрузчик поддерживается, а ник в инстансе совпадает с ником аккаунта Ely.by. Без сети или без скина на Ely.by игра запустится со скином по умолчанию.</span></div>
+          </div>
+          <div class="panel skins-preview-card">
+            <div class="panel-head"><div><h3>Превью</h3><p id="skinPreviewSub">Проверка Ely.by…</p></div></div>
+            <div class="skin-preview-stage" id="skinPreviewStage">
+              <div class="skin3d-stage" id="skin3dStage" aria-label="3D-превью скина Ely.by"><div class="skin3d-scene" id="skin3dScene"></div></div>
+              <div class="skin3d-hint">3D · потяните, чтобы вращать</div>
+              <div class="skin-preview-loader" id="skinPreviewLoader"><span class="spinner" style="width:16px;height:16px"></span><span>Загрузка…</span></div>
+              <div class="skin-preview-empty hidden" id="skinPreviewEmpty">Скин не найден</div>
+            </div>
+            <div class="skin-preview-cape"><span>Плащ</span><div class="skin-cape-box" id="skinCapeBox"><span class="skin-cape-empty">нет данных</span></div></div>
+            <div class="skin-preview-actions"><button type="button" class="btn btn-ghost btn-sm" id="btnSkinOpenEly"><svg class="ic"><use href="#i-external"></use></svg><span>Войти на Ely.by</span></button></div>
+          </div>
+        </div>
+        <div class="panel skins-instances-panel">
+          <div class="panel-head">
+            <div><h3>Инстансы</h3><p id="skinsSummary">Проверяем инстансы…</p></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnSkinsSetupAll"><svg class="ic"><use href="#i-download"></use></svg><span>Подготовить подходящие</span></button>
+          </div>
+          <div id="skinsInstancesList" class="skins-inst-list"></div>
+        </div>
+        <div class="note-line skin-note-bottom"><svg class="ic"><use href="#i-info"></use></svg><span>Проверка скина идёт через публичный skinsystem.ely.by. Вход в аккаунт и загрузка скина/плаща выполняются на официальном сайте Ely.by в браузере: лаунчер не запрашивает и не хранит пароль Ely.by. После загрузки на сайте нажмите «Проверить».</span></div>
+      </section>
+
+      <!-- ===== СЕРВЕРЫ ===== -->
+      <section class="page" id="page-servers">
+        <div class="sv-top">
+          <div class="sv-list" id="srvList"></div>
+          <button type="button" class="btn btn-primary btn-sm sv-new-btn" id="btnSrvNew"><svg class="ic"><use href="#i-plus"></use></svg><span>Новый сервер</span></button>
+        </div>
+        <div id="srvEmpty" class="panel sv-empty hidden">
+          <div class="sv-empty-art"><img src="assets/block.png" alt=""></div>
+          <div>
+            <h2>Создайте первый сервер</h2>
+            <p>Сервер живёт отдельно от игровых инстансов: своя версия, загрузчик, моды, ресурспаки, игроки и консоль. Серверов может быть сколько угодно.</p>
+            <button type="button" class="btn btn-primary btn-sm" id="btnSrvEmptyNew"><svg class="ic"><use href="#i-plus"></use></svg><span>Новый сервер</span></button>
+          </div>
+        </div>
+        <div id="srvDetail" class="hidden">
+          <div class="panel sv-head">
+            <div class="sv-head-main">
+              <div class="sv-title-line"><h2 id="srvName">—</h2><span id="srvStateBadge" class="badge line">—</span></div>
+              <div class="sv-meta" id="srvMeta"></div>
+            </div>
+            <div class="sv-head-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnSrvFolder"><svg class="ic"><use href="#i-folder-open"></use></svg><span>Папка</span></button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnSrvDelete"><svg class="ic"><use href="#i-trash"></use></svg><span>Удалить</span></button>
+            </div>
+          </div>
+          <div class="sv-tabs" id="srvTabs">
+            <button type="button" class="sv-tab active" data-srv-tab="overview">Обзор</button>
+            <button type="button" class="sv-tab" data-srv-tab="mods">Моды <span id="srvModsCount">0</span></button>
+            <button type="button" class="sv-tab" data-srv-tab="resourcepacks">Ресурспаки <span id="srvRpCount">0</span></button>
+            <button type="button" class="sv-tab" data-srv-tab="players">Игроки и доступ</button>
+            <button type="button" class="sv-tab" data-srv-tab="properties">Настройки сервера</button>
+            <button type="button" class="sv-tab" data-srv-tab="backups">Бекапы</button>
+            <button type="button" class="sv-tab" data-srv-tab="console">Консоль</button>
+          </div>
+
+          <div class="sv-panel" data-srv-panel="overview">
+            <div class="sv-layout">
+              <div class="panel sv-card">
+                <div class="panel-head"><div><h3>Управление сервером</h3><p id="srvSub">Выберите или создайте сервер</p></div><span class="badge line" id="srvKindBadge">—</span></div>
+                <div class="field"><label for="srvNameInput">Название</label><input type="text" id="srvNameInput" class="input" maxlength="48" autocomplete="off"></div>
+                <div class="sv-grid">
+                  <div class="field"><label for="srvPort">Порт</label><input type="number" id="srvPort" class="input" min="1024" max="65535" step="1" value="25565"></div>
+                  <div class="field"><label for="srvMemory">Память, МБ</label><input type="number" id="srvMemory" class="input" min="512" max="32768" step="256" value="2048"></div>
+                </div>
+                <label class="check-line tiny sv-eula"><input type="checkbox" id="srvEula"><span>Принимаю лицензионное соглашение Minecraft (EULA). Сервер работает с <code>online-mode=false</code> для офлайн-профиля.</span></label>
+                <div class="sv-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnSrvSave">Сохранить</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnSrvPrepare"><svg class="ic"><use href="#i-download"></use></svg><span>Подготовить</span></button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnSrvStart"><svg class="ic"><use href="#i-play"></use></svg><span>Запустить</span></button>
+                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnSrvStop"><svg class="ic"><use href="#i-stop"></use></svg><span>Остановить</span></button>
+                </div>
+                <div id="srvMsg" class="inline-status"></div>
+                <div class="note-line"><svg class="ic"><use href="#i-info"></use></svg><span id="srvNote">Сервер хранится в отдельной папке <code>servers\&lt;id&gt;\server</code>. Сначала нажмите «Подготовить», затем «Запустить».</span></div>
+              </div>
+              <div class="panel sv-card">
+                <div class="panel-head"><div><h3>Подключение для друзей</h3><p id="srvAddrStatus">—</p></div><span class="sv-dot" id="srvDot"></span></div>
+                <div class="sv-address" id="srvAddress">—</div>
+                <div class="sv-addr-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnSrvCopy">Копировать адрес</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnSrvInvite">Копировать приглашение</button>
+                </div>
+                <div class="note-line"><svg class="ic"><use href="#i-info"></use></svg><span id="srvAddrNote">Друзья подключаются по Radmin VPN: у всех должен быть установлен Radmin VPN и открыт доступ к сети. Адрес 26.x.x.x показывается первым.</span></div>
+              </div>
+            </div>
+            <div class="panel sv-log-panel">
+              <div class="panel-head"><div><h3>Лог сервера</h3><p id="srvLogSub">Файл ещё не создан</p></div><button type="button" class="btn btn-ghost btn-sm" id="btnSrvLogRefresh"><svg class="ic"><use href="#i-refresh"></use></svg><span>Обновить</span></button></div>
+              <pre class="sv-log" id="srvLog">Сервер ещё не запускался.</pre>
+            </div>
+          </div>
+
+          <div class="sv-panel hidden" data-srv-panel="mods"><div id="srvCatalogMods"></div></div>
+          <div class="sv-panel hidden" data-srv-panel="resourcepacks"><div id="srvCatalogRp"></div></div>
+
+          <div class="sv-panel hidden" data-srv-panel="players">
+            <div id="srvPlayers"></div>
+          </div>
+
+          <div class="sv-panel hidden" data-srv-panel="properties"><div id="srvProperties"></div></div>
+          <div class="sv-panel hidden" data-srv-panel="backups"><div id="srvBackups"></div></div>
+
+          <div class="sv-panel hidden" data-srv-panel="console">
+            <div class="panel sv-console-card">
+              <div class="panel-head"><div><h3>RCON-консоль</h3><p>Команды выполняются от имени сервера. Работает, пока сервер запущен.</p></div><span class="badge line" id="srvRconBadge">не подключено</span></div>
+              <div class="sv-quick" id="srvQuickCmds">
+                <button type="button" class="btn btn-secondary btn-xs" data-srv-cmd="list">list</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-srv-cmd="save-all">save-all</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-srv-cmd="whitelist list">whitelist list</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-srv-cmd="weather clear">weather clear</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-srv-cmd="time set day">time set day</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-srv-cmd="stop">stop</button>
+              </div>
+              <pre class="sv-console" id="srvConsoleOut">Здесь появится ответ сервера.</pre>
+              <div class="sv-console-row">
+                <span class="sv-prompt">&gt;</span>
+                <input type="text" id="srvConsoleInput" class="input" placeholder="Введите команду, например: op Steve или give Steve diamond 1" autocomplete="off" spellcheck="false">
+                <button type="button" class="btn btn-primary btn-sm" id="btnSrvConsoleSend">Отправить</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="srvCreateModal"></div>
+      </section>
+
+      <!-- ===== ПОДДЕРЖКА ===== -->
+      <section class="page" id="page-support">
+        <div class="panel support-redirect-card">
+          <div class="support-redirect-icon"><svg class="ic"><use href="#i-info"></use></svg></div>
+          <h2>Поддержка MiniLauncher</h2>
+          <p>Выберите удобный канал: Telegram или Discord. В обоих можно задать вопрос, посмотреть частые ответы и создать обращение к администратору.</p>
+          <div class="support-channel-grid">
+            <div class="support-channel">
+              <div class="support-channel-head"><span class="support-channel-emoji">✈️</span><div><b>Telegram</b><small>@MiniLauncher_support_bot</small></div></div>
+              <div class="support-channel-desc">Бот с частыми вопросами, обращениями и ответами администратора.</div>
+              <button type="button" class="btn btn-secondary support-channel-btn" id="btnSupportTelegram"><svg class="ic"><use href="#i-external"></use></svg><span>Открыть Telegram-бота</span></button>
+            </div>
+            <div class="support-channel support-channel-discord">
+              <div class="support-channel-head"><span class="support-channel-emoji">🎮</span><div><b>Discord</b><small>MiniLauncher Support</small></div></div>
+              <div class="support-channel-desc">Сервер сообщества: поддержка в приватных каналах, новости, гайды и общение.</div>
+              <button type="button" class="btn btn-primary support-channel-btn" id="btnSupportDiscord"><svg class="ic"><use href="#i-external"></use></svg><span>Войти в Discord-сервер</span></button>
+            </div>
+          </div>
+          <div class="support-redirect-note">Если приложение не открылось, найдите Telegram-бота <b>@MiniLauncher_support_bot</b> или Discord-сервер по ссылке вручную. Пароли и коды входа не отправляйте.</div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="lightboxRoot"></div>
+<div id="taskDock" class="task-dock hidden" role="status">
+  <div class="task-dock-head"><strong>Задачи</strong><span class="task-count" id="taskCount"></span></div>
+  <div class="task-list" id="taskList"></div>
+</div>
+<div id="toastRoot" aria-live="polite"></div>
+
+<script src="js/core.js" defer></script>
+<script src="js/home.js" defer></script>
+<script src="js/catalog.js" defer></script>
+<script src="js/detail.js" defer></script>
+<script src="js/content.js" defer></script>
+<script src="js/instances.js" defer></script>
+<script src="js/settings.js" defer></script>
+<script src="js/support.js" defer></script>
+<script src="js/update.js" defer></script>
+<script src="js/skins.js" defer></script>
+<script src="js/servers.js" defer></script>
+</body>
+</html>

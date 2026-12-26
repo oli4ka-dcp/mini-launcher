@@ -1,0 +1,30 @@
+# Секреты и локальные данные
+.env
+**/.env
+*.pfx
+*.p12
+*.key
+*.pem
+
+# Сборка и бинарники
+build/
+dist/
+release/
+*.exe
+support/landing/downloads/
+__pycache__/
+*.pyc
+*.pyo
+
+# Локальные данные ботов и инструментов
+support/discord-bot/discord_tickets.db
+support/telegram-bot/tickets.db
+*.db
+*.db-journal
+*.log
+.multitool/
+
+# Служебное окружение
+.venv/
+venv/
+node_modules/

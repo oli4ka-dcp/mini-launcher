@@ -1,0 +1,20 @@
+/* Поддержка в лаунчере — карточка с переходом в Telegram и Discord */
+.support-redirect-card { max-width: 620px; margin: 22px auto 0; padding: 26px 30px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.support-redirect-icon { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent); }
+.support-redirect-icon .ic { width: 27px; height: 27px; }
+.support-redirect-card h2 { margin: 2px 0 0; font-family: var(--display); font-size: 22px; font-weight: 750; letter-spacing: -0.02em; color: var(--text); }
+.support-redirect-card p { margin: 0; max-width: 500px; font-size: 12px; line-height: 1.55; color: var(--text-2); }
+.support-channel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 4px; text-align: left; }
+.support-channel { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); min-width: 0; }
+.support-channel-discord { border-color: var(--accent); background: var(--accent-soft); }
+.support-channel-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.support-channel-emoji { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; background: var(--panel); border: 1px solid var(--line); font-size: 16px; }
+.support-channel-head b { display: block; font-size: 13px; color: var(--text); }
+.support-channel-head small { display: block; font-family: var(--mono); font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.support-channel-desc { font-size: 10.5px; line-height: 1.45; color: var(--text-2); flex: 1; }
+.support-channel-btn { width: 100%; justify-content: center; gap: 7px; margin-top: auto; padding: 9px 12px; font-size: 11.5px; }
+.support-redirect-note { max-width: 520px; font-size: 10px; line-height: 1.45; color: var(--faint); }
+@media (max-width: 760px) {
+  .support-redirect-card { margin-top: 10px; padding: 20px 16px; }
+  .support-channel-grid { grid-template-columns: 1fr; }
+}

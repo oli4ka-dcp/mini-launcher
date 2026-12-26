@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мини-Лаунчер — лёгкий лаунчер Minecraft для Windows</title>
+  <meta name="description" content="Мини-Лаунчер — компактный лаунчер Minecraft для Windows: инстансы, каталог модов, скины Ely.by, серверы, шесть тем и официальный вход Microsoft.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="#top"><span class="brand-mark">⛏</span><span>Мини-Лаунчер</span></a>
+    <nav class="nav">
+      <a href="#features">Возможности</a>
+      <a href="#themes">Темы</a>
+      <a href="#server">Сервер</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn btn-ghost" id="nav-support" href="#" target="_blank" rel="noopener">Поддержка</a>
+      <a class="btn btn-primary" id="nav-download" href="#" target="_blank" rel="noopener">Скачать</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <div class="eyebrow">Minecraft Java Edition · Windows 10/11</div>
+        <h1>Лаунчер, в котором всё <span>на своих местах</span></h1>
+        <p class="lead">Отдельные инстансы, моды и шейдеры из каталога, скины Ely.by, серверы и шесть тем оформления. Без консольных окон и лишних движений — запуск в один клик.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" id="hero-download" href="#" target="_blank" rel="noopener">Скачать для Windows</a>
+          <a class="btn btn-secondary btn-lg" id="hero-support" href="#" target="_blank" rel="noopener">Задать вопрос в поддержку</a>
+        </div>
+        <div class="hero-note">Версия <b id="version-label">3.10.0</b> · один переносимый EXE · установка не требуется</div>
+      </div>
+      <div class="hero-shot">
+        <img src="assets/cream.png" alt="Интерфейс Мини-Лаунчера в светлой теме">
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Всё нужное под рукой</span>
+        <h2>Что умеет лаунчер</h2>
+      </div>
+      <div class="cards">
+        <article class="card"><div class="ico">▣</div><h3>Инстансы</h3><p>Своя папка .minecraft, версия, загрузчик, Java, память, разрешение и аргументы у каждого инстанса.</p></article>
+        <article class="card"><div class="ico">◈</div><h3>Каталог модов</h3><p>Modrinth и CurseForge: моды, ресурспаки и шейдеры устанавливаются прямо в выбранный инстанс.</p></article>
+        <article class="card"><div class="ico">◐</div><h3>Шесть тем</h3><p>«Бело-тёмно-коричневый», «Графит и лёд», «Ночной синий», «Тёмный лес», «Закат» и «Неон». Переключаются в настройках и запоминаются.</p></article>
+        <article class="card"><div class="ico">✦</div><h3>Скины Ely.by</h3><p>3D-превью, проверка ника и помощь с установкой CustomSkinLoader. Пароль Ely.by лаунчер не запрашивает.</p></article>
+        <article class="card"><div class="ico">⇩</div><h3>Очередь установки</h3><p>Можно ставить несколько модов, ресурспаков и шейдеров подряд — задачи встают в очередь и выполняются по одной для выбранного инстанса.</p></article>
+        <article class="card"><div class="ico">↻</div><h3>Автообновление</h3><p>Лаунчер проверяет latest.json, сообщает о новой версии и по кнопке скачивает EXE, сверяет SHA-256 и перезапускается.</p></article>
+        <article class="card"><div class="ico">⌂</div><h3>Серверы</h3><p>Создание и управление ванильными серверами, настройки, бекапы, модерация игроков и консоль.</p></article>
+        <article class="card"><div class="ico">✓</div><h3>Вход Microsoft</h3><p>Официальный вход для лицензионного Minecraft Java Edition. Пароль вводится только на сайте Microsoft.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-soft" id="themes">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Под настроение</span>
+        <h2>Шесть тем — на любой вкус</h2>
+        <p>Светлый кремовый с тёмно-коричневым каркасом, холодный графит, глубокий ночной синий, хвойный «Тёмный лес», тёплый «Закат» и контрастный «Неон». Новые темы 3.8 доступны в «Настройках → Оформление».</p>
+      </div>
+      <div class="theme-grid">
+        <figure class="shot-card"><img src="assets/cream.png" alt="Тема Бело-тёмно-коричневый"><figcaption>Бело-тёмно-коричневый</figcaption></figure>
+        <figure class="shot-card"><img src="assets/graphite.png" alt="Тема Графит и лёд"><figcaption>Графит и лёд</figcaption></figure>
+        <figure class="shot-card"><img src="assets/night.png" alt="Тема Ночной синий"><figcaption>Ночной синий</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="server">
+    <div class="wrap split">
+      <div>
+        <span class="eyebrow">Игра с друзьями</span>
+        <h2>Сервер без белого IP</h2>
+        <p>Не нужны Radmin VPN или Playit.gg. Для компании друзей подойдёт Tailscale, для публичного сервера — недорогой VPS с Java 21 и ванильным server.jar. Подробная инструкция уже в комплекте.</p>
+        <ul class="checklist">
+          <li>Tailscale — приватная сеть, клиент нужен каждому участнику</li>
+          <li>VPS — публичный адрес и работа 24/7</li>
+          <li>Свой туннель через VPS — если сервер остаётся дома</li>
+        </ul>
+      </div>
+      <div class="panel-cta">
+        <h3>Нужна помощь с сервером?</h3>
+        <p>Напишите в поддержку — подскажем, какой вариант подходит именно вам.</p>
+        <a class="btn btn-primary" id="server-support" href="#" target="_blank" rel="noopener">Спросить в поддержке</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-soft" id="faq">
+    <div class="wrap">
+      <div class="section-head"><span class="eyebrow">Коротко о важном</span><h2>Частые вопросы</h2></div>
+      <div class="faq">
+        <details open><summary>Нужна ли лицензия Minecraft?</summary><p>Для игры на серверах с online-mode=true — да, и для этого есть официальный вход Microsoft. Офлайн-профиль остаётся для одиночной игры и серверов с online-mode=false.</p></details>
+        <details><summary>Лаунчер просит пароль Microsoft?</summary><p>Нет. Вход выполняется на официальном сайте Microsoft по коду, а лаунчер получает только токен. Никогда не вводите пароль Microsoft в сторонних окнах и не отправляйте коды поддержке.</p></details>
+        <details><summary>Где хранятся инстансы и миры?</summary><p>В папке %APPDATA%\MiniLauncher. Обновление EXE не удаляет инстансы, настройки и миры.</p></details>
+        <details><summary>Это официальный лаунчер Minecraft?</summary><p>Нет. Мини-Лаунчер — независимый проект и не связан с Mojang Studios или Microsoft.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="section cta-final">
+    <div class="wrap center">
+      <h2>Попробуйте Мини-Лаунчер</h2>
+      <p>Скачайте последнюю версию и создайте первый инстанс за пару минут.</p>
+      <div class="hero-actions center-actions">
+        <a class="btn btn-primary btn-lg" id="bottom-download" href="#" target="_blank" rel="noopener">Скачать для Windows</a>
+        <a class="btn btn-secondary btn-lg" id="bottom-support" href="#" target="_blank" rel="noopener">Поддержка</a>
+      </div>
+      <small>Windows 10/11 · WebView2 · один EXE · версия <span id="version-label-2">3.10.0</span></small>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div>© <span id="year"></span> Мини-Лаунчер · независимый проект, не связан с Mojang Studios или Microsoft.</div>
+    <div class="footer-links">
+      <a href="privacy.html">Политика конфиденциальности</a>
+      <a id="footer-support" href="#" target="_blank" rel="noopener">Поддержка</a>
+      <a id="footer-channel" href="#" target="_blank" rel="noopener">Канал обновлений</a>
+    </div>
+  </div>
+</footer>
+<script src="config.js"></script>
+<script src="landing.js"></script>
+</body>
+</html>

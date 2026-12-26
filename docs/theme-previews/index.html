@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Мини-Лаунчер — три варианта оформления</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; background: #171411; color: #f4ebdf; font-family: "Segoe UI", sans-serif; }
+  h1 { margin: 0 0 6px; font-size: 26px; }
+  .sub { margin: 0 0 22px; color: #b7a894; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; max-width: 1500px; }
+  .card { background: #211c17; border: 1px solid #403528; border-radius: 16px; overflow: hidden; box-shadow: 0 14px 34px rgba(0,0,0,.35); }
+  .card img { display: block; width: 100%; height: auto; }
+  .body { padding: 16px 18px 18px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #e6a23c; margin-bottom: 6px; }
+  h2 { margin: 0 0 8px; font-size: 19px; }
+  p { margin: 0; color: #c9bbab; font-size: 13px; line-height: 1.55; }
+  .hint { margin-top: 22px; color: #9c8f7e; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>Три варианта оформления</h1>
+  <p class="sub">Стиль и компоновка те же, что в 3.0 «Тёплое стекло»; отличаются палитра и характер поверхностей. Выберите направление — доведу его до финальной версии и соберу новый EXE.</p>
+  <div class="grid">
+    <article class="card">
+      <img src="cream-graphite.png" alt="Вариант А — Крем и графит">
+      <div class="body">
+        <span class="tag">Вариант А</span>
+        <h2>Крем и графит</h2>
+        <p>Светлая кремовая тема: молочный фон, белые стеклянные карточки, тёмный графитовый текст и мягкий янтарный акцент. Самый лёгкий, чистый и «дневной» вариант.</p>
+      </div>
+    </article>
+    <article class="card">
+      <img src="graphite-ice.png" alt="Вариант Б — Графит и лёд">
+      <div class="body">
+        <span class="tag">Вариант Б</span>
+        <h2>Графит и лёд</h2>
+        <p>Холодный тёмный графит без коричневого оттенка, голубые и синие акценты, прохладные стеклянные поверхности. Строгий, технологичный, «взрослый» вид.</p>
+      </div>
+    </article>
+    <article class="card">
+      <img src="night-blue.png" alt="Вариант В — Ночной синий">
+      <div class="body">
+        <span class="tag">Вариант В</span>
+        <h2>Ночной синий</h2>
+        <p>Глубокий тёмно-синий фон, индиго-фиолетовые акценты с бирюзовыми бликами. Более насыщенный, контрастный и игровой характер.</p>
+      </div>
+    </article>
+  </div>
+  <p class="hint">Исходная тема 3.0 «Тёплое стекло» и собранный EXE пока не изменялись.</p>
+</body>
+</html>
