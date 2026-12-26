@@ -1,6 +1,6 @@
 (function () {
   var c = window.MINI_LAUNCHER_CONFIG || {};
-  var version = c.version || '3.10.0';
+  var version = c.version || '3.11.0';
   var bind = function (id, url) {
     var el = document.getElementById(id);
     if (el && url) el.setAttribute('href', url);
@@ -8,6 +8,7 @@
   bind('nav-download', c.downloadUrl);
   bind('hero-download', c.downloadUrl);
   bind('bottom-download', c.downloadUrl);
+  bind('portable-download', c.portableUrl);
   bind('nav-support', c.supportUrl);
   bind('hero-support', c.supportUrl);
   bind('bottom-support', c.supportUrl);

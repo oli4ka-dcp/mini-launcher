@@ -37,6 +37,8 @@ h1 span { color: var(--accent-2); }
 .lead { margin: 0 0 22px; font-size: 17px; color: var(--muted); max-width: 560px; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .hero-note { font-size: 12px; color: var(--muted); }
+.hero-note a { color: var(--accent-2); font-weight: 700; text-decoration: none; }
+.hero-note a:hover { text-decoration: underline; }
 .hero-shot img { width: 100%; display: block; border-radius: 18px; border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(70, 40, 16, 0.22); }
 .section { padding: 64px 0; }
 .section-soft { background: #f2e9dc; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }

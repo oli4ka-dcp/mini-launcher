@@ -317,7 +317,7 @@ class Updater:
             raise RuntimeError("Не удалось определить путь к текущему EXE.")
         if exe.resolve() == new_path.resolve():
             raise RuntimeError("Обновление уже применено.")
-        script = self._helper_script(os.getpid(), exe, new_path)
+        script = self._helper_script(os.getpid(), exe, new_path, str(pending.get("version") or ""))
         encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
         creationflags = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
         subprocess.Popen(
@@ -334,11 +334,12 @@ class Updater:
     def _ps_quote(value: str) -> str:
         return "'" + str(value).replace("'", "''") + "'"
 
-    def _helper_script(self, pid: int, exe: Path, new_path: Path) -> str:
+    def _helper_script(self, pid: int, exe: Path, new_path: Path, version: str = "") -> str:
         bak = exe.with_name(exe.name + ".old")
         exe_q = self._ps_quote(str(exe))
         new_q = self._ps_quote(str(new_path))
         bak_q = self._ps_quote(str(bak))
+        version_q = self._ps_quote(version)
         log = new_path.parent / "update.log"
         log_q = self._ps_quote(str(log))
         return f"""$ErrorActionPreference = 'Stop'
@@ -346,6 +347,7 @@ $pidToWait = {pid}
 $exe = {exe_q}
 $new = {new_q}
 $bak = {bak_q}
+$version = {version_q}
 $log = {log_q}
 function Write-UpdateLog([string]$text) {{ try {{ Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + "] " + $text) -Encoding UTF8 }} catch {{ }} }}
 Write-UpdateLog "Ожидание завершения лаунчера PID $pidToWait"
@@ -364,7 +366,30 @@ try {{
     Copy-Item -LiteralPath $new -Destination $exe -Force
     Write-UpdateLog "Новый EXE скопирован"
     Unblock-File -LiteralPath $exe -ErrorAction SilentlyContinue
-    $started = Start-Process -FilePath $exe -PassThru -ErrorAction Stop
+    if ($version) {{
+        try {{
+            $installDir = Split-Path -Parent $exe
+            $uninstallRoot = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+            if (Test-Path -LiteralPath $uninstallRoot) {{
+                Get-ChildItem -LiteralPath $uninstallRoot -ErrorAction SilentlyContinue | ForEach-Object {{
+                    $props = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue
+                    $loc = [string]$props.InstallLocation
+                    if ($loc) {{
+                        try {{
+                            $a = [IO.Path]::GetFullPath($loc.Trim()).TrimEnd('\\')
+                            $b = [IO.Path]::GetFullPath($installDir).TrimEnd('\\')
+                            if ($a.Equals($b, [StringComparison]::OrdinalIgnoreCase)) {{
+                                Set-ItemProperty -LiteralPath $_.PSPath -Name DisplayVersion -Value $version -ErrorAction SilentlyContinue
+                                Set-ItemProperty -LiteralPath $_.PSPath -Name DisplayIcon -Value ($exe + ',0') -ErrorAction SilentlyContinue
+                                Write-UpdateLog ("Обновлена версия в списке приложений: " + $version)
+                            }}
+                        }} catch {{ }}
+                    }}
+                }}
+            }}
+        }} catch {{ Write-UpdateLog ("Не удалось обновить запись в списке приложений: " + $_.Exception.Message) }}
+    }}
+    $started = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -PassThru -ErrorAction Stop
     Write-UpdateLog ("Новый лаунчер запущен, PID " + $started.Id)
 }} catch {{
     Write-UpdateLog ("Ошибка: " + $_.Exception.Message)
@@ -374,7 +399,7 @@ try {{
             if (Test-Path -LiteralPath $bak) {{
                 Move-Item -LiteralPath $bak -Destination $exe -Force
                 Unblock-File -LiteralPath $exe -ErrorAction SilentlyContinue
-                Start-Process -FilePath $exe -ErrorAction SilentlyContinue
+                Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -ErrorAction SilentlyContinue
                 Write-UpdateLog "Восстановлена предыдущая версия"
             }}
         }}

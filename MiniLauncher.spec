@@ -47,4 +47,5 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon=['web\\assets\\icon.ico'],
+    version='version_info.txt',
 )

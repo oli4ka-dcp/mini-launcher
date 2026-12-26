@@ -30,10 +30,10 @@
         <h1>Лаунчер, в котором всё <span>на своих местах</span></h1>
         <p class="lead">Отдельные инстансы, моды и шейдеры из каталога, скины Ely.by, серверы и шесть тем оформления. Без консольных окон и лишних движений — запуск в один клик.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary btn-lg" id="hero-download" href="#" target="_blank" rel="noopener">Скачать для Windows</a>
+          <a class="btn btn-primary btn-lg" id="hero-download" href="#" target="_blank" rel="noopener">Скачать установщик</a>
           <a class="btn btn-secondary btn-lg" id="hero-support" href="#" target="_blank" rel="noopener">Задать вопрос в поддержку</a>
         </div>
-        <div class="hero-note">Версия <b id="version-label">3.10.0</b> · один переносимый EXE · установка не требуется</div>
+        <div class="hero-note">Версия <b id="version-label">3.11.0</b> · установщик для Windows 10/11 · <a id="portable-download" href="#" target="_blank" rel="noopener">портативная версия</a></div>
       </div>
       <div class="hero-shot">
         <img src="assets/cream.png" alt="Интерфейс Мини-Лаунчера в светлой теме">
@@ -54,6 +54,7 @@
         <article class="card"><div class="ico">✦</div><h3>Скины Ely.by</h3><p>3D-превью, проверка ника и помощь с установкой CustomSkinLoader. Пароль Ely.by лаунчер не запрашивает.</p></article>
         <article class="card"><div class="ico">⇩</div><h3>Очередь установки</h3><p>Можно ставить несколько модов, ресурспаков и шейдеров подряд — задачи встают в очередь и выполняются по одной для выбранного инстанса.</p></article>
         <article class="card"><div class="ico">↻</div><h3>Автообновление</h3><p>Лаунчер проверяет latest.json, сообщает о новой версии и по кнопке скачивает EXE, сверяет SHA-256 и перезапускается.</p></article>
+        <article class="card"><div class="ico">▤</div><h3>Установщик и удаление</h3><p>Обычная установка в папку пользователя без прав администратора, ярлыки в «Пуске» и на рабочем столе, удаление через «Приложения и возможности».</p></article>
         <article class="card"><div class="ico">⌂</div><h3>Серверы</h3><p>Создание и управление ванильными серверами, настройки, бекапы, модерация игроков и консоль.</p></article>
         <article class="card"><div class="ico">✓</div><h3>Вход Microsoft</h3><p>Официальный вход для лицензионного Minecraft Java Edition. Пароль вводится только на сайте Microsoft.</p></article>
       </div>
@@ -101,7 +102,9 @@
       <div class="faq">
         <details open><summary>Нужна ли лицензия Minecraft?</summary><p>Для игры на серверах с online-mode=true — да, и для этого есть официальный вход Microsoft. Офлайн-профиль остаётся для одиночной игры и серверов с online-mode=false.</p></details>
         <details><summary>Лаунчер просит пароль Microsoft?</summary><p>Нет. Вход выполняется на официальном сайте Microsoft по коду, а лаунчер получает только токен. Никогда не вводите пароль Microsoft в сторонних окнах и не отправляйте коды поддержке.</p></details>
-        <details><summary>Где хранятся инстансы и миры?</summary><p>В папке %APPDATA%\MiniLauncher. Обновление EXE не удаляет инстансы, настройки и миры.</p></details>
+        <details><summary>Где хранятся инстансы и миры?</summary><p>В папке %APPDATA%\MiniLauncher. Обновление EXE и переустановка не удаляют инстансы, настройки и миры. При удалении программы деинсталлятор спросит, удалять ли эти данные — по умолчанию они сохраняются.</p></details>
+        <details><summary>Как установить и удалить лаунчер?</summary><p>Скачайте установщик и запустите его — он поставит программу в папку пользователя без прав администратора и создаст ярлыки. Удалить лаунчер можно через «Параметры → Приложения → Установленные приложения» или ярлык деинсталлятора в папке установки. Портативная версия работает без установки.</p></details>
+        <details><summary>Почему Windows предупреждает при запуске?</summary><p>Файлы пока не подписаны сертификатом разработчика, поэтому SmartScreen может показать предупреждение. Установщик и портативный EXE можно проверить по SHA-256 на странице релиза. Для запуска нажмите «Подробнее» → «Выполнить в любом случае».</p></details>
         <details><summary>Это официальный лаунчер Minecraft?</summary><p>Нет. Мини-Лаунчер — независимый проект и не связан с Mojang Studios или Microsoft.</p></details>
       </div>
     </div>
@@ -112,10 +115,10 @@
       <h2>Попробуйте Мини-Лаунчер</h2>
       <p>Скачайте последнюю версию и создайте первый инстанс за пару минут.</p>
       <div class="hero-actions center-actions">
-        <a class="btn btn-primary btn-lg" id="bottom-download" href="#" target="_blank" rel="noopener">Скачать для Windows</a>
+        <a class="btn btn-primary btn-lg" id="bottom-download" href="#" target="_blank" rel="noopener">Скачать установщик</a>
         <a class="btn btn-secondary btn-lg" id="bottom-support" href="#" target="_blank" rel="noopener">Поддержка</a>
       </div>
-      <small>Windows 10/11 · WebView2 · один EXE · версия <span id="version-label-2">3.10.0</span></small>
+      <small>Windows 10/11 · WebView2 · установщик или портативный EXE · версия <span id="version-label-2">3.11.0</span></small>
     </div>
   </section>
 </main>
