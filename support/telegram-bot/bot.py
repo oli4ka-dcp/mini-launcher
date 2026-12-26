@@ -8,8 +8,10 @@
 from __future__ import annotations
 
 from contextlib import closing
+import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -48,6 +50,10 @@ API_BASE = f"https://api.telegram.org/bot{TOKEN}" if TOKEN else ""
 POLL_TIMEOUT = 30
 MAX_TEXT = 3000
 DIVIDER = "───────────────"
+MAX_INSTALLER_BYTES = 50 * 1024 * 1024
+SITE_URL = "https://oli4ka-dcp.github.io/mini-launcher/"
+INSTALLER_URL = "https://oli4ka-dcp.github.io/mini-launcher/downloads/MiniLauncher-Setup.exe"
+INSTALLER_RELEASES_URL = "https://github.com/oli4ka-dcp/mini-launcher/releases/latest"
 
 CATEGORIES: list[tuple[str, str]] = [
     ("launch", "🚀 Запуск и установка"),
@@ -133,6 +139,18 @@ def init_db() -> None:
                 mode TEXT NOT NULL DEFAULT '',
                 ticket_id INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS installer_cache (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                version TEXT NOT NULL DEFAULT '',
+                sha256 TEXT NOT NULL DEFAULT '',
+                size INTEGER NOT NULL DEFAULT 0,
+                file_id TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL DEFAULT ''
             )
             """
         )
@@ -245,6 +263,158 @@ def answer_callback(callback_id: str, text: str = "") -> None:
     api_call("answerCallbackQuery", payload)
 
 
+# ------------------------------------------------------------------ установщик лаунчера
+def find_installer() -> Path | None:
+    env_path = os.environ.get("INSTALLER_PATH", "").strip()
+    candidates: list[Path] = []
+    if env_path:
+        candidates.append(Path(env_path).expanduser())
+    project_root = BASE_DIR.parent.parent
+    candidates.extend([
+        BASE_DIR / "downloads" / "MiniLauncher-Setup.exe",
+        project_root / "docs" / "downloads" / "MiniLauncher-Setup.exe",
+        project_root / "support" / "landing" / "downloads" / "MiniLauncher-Setup.exe",
+    ])
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
+
+
+def installer_version(path: Path, sha256: str) -> str:
+    env_version = os.environ.get("INSTALLER_VERSION", "").strip()
+    if env_version:
+        return env_version
+    match = re.search(r"(\d+\.\d+\.\d+)", path.name)
+    if match:
+        return match.group(1)
+    for manifest_path in (path.parent.parent / "updates" / "latest.json", BASE_DIR.parent.parent / "docs" / "updates" / "latest.json"):
+        try:
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if str(data.get("installer_sha256") or "").lower() == sha256.lower():
+            return str(data.get("version") or "актуальная")
+    return "актуальная"
+
+
+def installer_cache_get() -> dict[str, Any] | None:
+    with closing(db()) as conn:
+        row = conn.execute("SELECT * FROM installer_cache WHERE id = 1").fetchone()
+    if not row:
+        return None
+    return {
+        "version": str(row["version"] or ""),
+        "sha256": str(row["sha256"] or ""),
+        "size": int(row["size"] or 0),
+        "file_id": str(row["file_id"] or ""),
+        "updated_at": str(row["updated_at"] or ""),
+    }
+
+
+def installer_cache_save(version: str, sha256: str, size: int, file_id: str) -> None:
+    with closing(db()) as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO installer_cache (id, version, sha256, size, file_id, updated_at) VALUES (1, ?, ?, ?, ?, ?)",
+            (version, sha256, int(size), file_id, now_iso()),
+        )
+        conn.commit()
+
+
+def installer_caption(version: str, size: int) -> str:
+    mb = size / (1024 * 1024)
+    return (
+        f"<b>⬇️ Мини-Лаунчер {html_escape(version)}</b>\n"
+        f"Установщик для Windows 10/11 · {mb:.1f} МБ\n\n"
+        "<i>Запустите установщик и следуйте подсказкам мастера. "
+        "Windows может показать предупреждение SmartScreen — файл без подписи, "
+        "нажмите «Подробнее» → «Выполнить в любом случае».</i>"
+    )
+
+
+def send_installer(chat_id: Any) -> bool:
+    path = find_installer()
+    if not path:
+        send_message(
+            chat_id,
+            "<b>⬇️ Скачать Мини-Лаунчер</b>\n"
+            f"{DIVIDER}\n"
+            "Установщик сейчас не прикреплён к боту, но его можно скачать с сайта или из релиза:\n"
+            f'<a href="{INSTALLER_URL}">Скачать установщик с сайта</a>\n'
+            f'<a href="{INSTALLER_RELEASES_URL}">Открыть релизы на GitHub</a>',
+            [[{"text": "🌐 Открыть сайт", "url": SITE_URL}]],
+        )
+        return False
+    size = path.stat().st_size
+    if size > MAX_INSTALLER_BYTES:
+        log(f"Установщик {path.name} больше лимита Telegram Bot API ({size} байт)")
+        send_message(
+            chat_id,
+            f"<b>⬇️ Скачать Мини-Лаунчер</b>\n{DIVIDER}\n"
+            "Установщик больше 50 МБ, поэтому отправить его файлом через Telegram нельзя. "
+            f'Скачайте с сайта: <a href="{INSTALLER_URL}">MiniLauncher-Setup.exe</a>',
+            [[{"text": "🌐 Открыть сайт", "url": SITE_URL}]],
+        )
+        return False
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    sha256 = digest.hexdigest()
+    version = installer_version(path, sha256)
+    caption = installer_caption(version, size)
+    keyboard = [[{"text": "🌐 Сайт лаунчера", "url": SITE_URL}]]
+    cache = installer_cache_get()
+    if cache and cache.get("file_id") and cache.get("sha256") == sha256:
+        sent = api_call(
+            "sendDocument",
+            {
+                "chat_id": str(chat_id),
+                "document": cache["file_id"],
+                "caption": caption,
+                "parse_mode": "HTML",
+                "reply_markup": {"inline_keyboard": keyboard},
+            },
+            timeout=60,
+        )
+        if sent.get("ok"):
+            return True
+    if not TOKEN:
+        return False
+    try:
+        with path.open("rb") as fh:
+            response = requests.post(
+                f"{API_BASE}/sendDocument",
+                data={
+                    "chat_id": str(chat_id),
+                    "caption": caption,
+                    "parse_mode": "HTML",
+                    "reply_markup": json.dumps({"inline_keyboard": keyboard}, ensure_ascii=False),
+                },
+                files={"document": (path.name, fh, "application/vnd.microsoft.portable-executable")},
+                timeout=120,
+            )
+        data = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        log(f"Telegram API sendDocument: ошибка сети ({type(exc).__name__})")
+        data = {"ok": False}
+    if not isinstance(data, dict) or not data.get("ok"):
+        log(f"Telegram API sendDocument: {str((data or {}).get('description') or 'ошибка')[:160]}")
+        send_message(
+            chat_id,
+            "<b>Не удалось отправить установщик</b>\n"
+            f"{DIVIDER}\n"
+            f'Скачайте его с сайта: <a href="{INSTALLER_URL}">MiniLauncher-Setup.exe</a>',
+            [[{"text": "🌐 Открыть сайт", "url": SITE_URL}]],
+        )
+        return False
+    result = data.get("result") or {}
+    file_id = str(((result.get("document") or {}).get("file_id")) or "")
+    if file_id:
+        installer_cache_save(version, sha256, size, file_id)
+    return True
+
+
 # ------------------------------------------------------------------ база
 def get_ui(chat_id: Any) -> dict[str, Any]:
     with closing(db()) as conn:
@@ -333,21 +503,24 @@ WELCOME_TEXT = (
     "<b>💬 Поддержка Мини-Лаунчера</b>\n"
     f"<i>Поможем с запуском, модами, серверами и другими вопросами.</i>\n"
     f"{DIVIDER}\n"
-    "Выберите раздел — я передам обращение администратору и пришлю ответ сюда.\n\n"
+    "Выберите раздел — я передам обращение администратору и пришлю ответ сюда.\n"
+    "Установщик лаунчера можно скачать кнопкой ниже.\n\n"
     "<blockquote>Пароль Microsoft и коды входа не отправляйте.</blockquote>"
 )
 HELP_TEXT = (
     "<b>💡 Как пользоваться поддержкой</b>\n"
     f"{DIVIDER}\n"
+    "• <b>Скачать лаунчер</b> — бот пришлёт актуальный установщик для Windows.\n"
     "• <b>Частые вопросы</b> — готовые ответы по установке, запуску, модам, скинам и серверам.\n"
     "• <b>Написать в поддержку</b> — выберите тему и опишите проблему одним сообщением.\n"
     "• <b>Мои обращения</b> — статусы ваших обращений.\n\n"
-    "Команды: <code>/start</code> — меню, <code>/faq</code> — вопросы, <code>/bug</code> — новое обращение, <code>/cancel</code> — отмена."
+    "Команды: <code>/start</code> — меню, <code>/download</code> — установщик, <code>/faq</code> — вопросы, <code>/bug</code> — новое обращение, <code>/cancel</code> — отмена."
 )
 
 
 def main_keyboard() -> list[list[dict[str, str]]]:
     return [
+        [{"text": "⬇️ Скачать лаунчер", "callback_data": "download:installer"}],
         [{"text": "❓ Частые вопросы", "callback_data": "faq:menu"}],
         [{"text": "✉️ Написать в поддержку", "callback_data": "bug:start"}],
         [{"text": "📋 Мои обращения", "callback_data": "tickets:list"}],
@@ -1008,6 +1181,10 @@ def handle_callback(query: dict[str, Any]) -> None:
         else:
             answer_callback(callback_id)
         return
+    if data == "download:installer":
+        answer_callback(callback_id, "Отправляю установщик…")
+        send_installer(chat_id)
+        return
     answer_callback(callback_id)
     if data == "menu:main":
         show_main(chat_id, message_id or None)
@@ -1076,6 +1253,10 @@ def handle_message(message: dict[str, Any]) -> None:
     if cmd == "/help":
         show_screen(chat_id, HELP_TEXT, [[{"text": "🏠 В меню", "callback_data": "menu:main"}]], get_ui(chat_id)["message_id"] or None)
         delete_message(chat_id, message_id)
+        return
+    if cmd in {"/download", "/launcher"}:
+        delete_message(chat_id, message_id)
+        send_installer(chat_id)
         return
     if cmd == "/faq":
         show_faq_menu(chat_id, get_ui(chat_id)["message_id"] or None)

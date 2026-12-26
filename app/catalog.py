@@ -35,6 +35,81 @@ KINDS = {"mod": "mods", "resourcepack": "resourcepacks", "shader": "shaderpacks"
 IRIS_PROJECT_ID = "YL57xq9U"
 IRIS_PROJECT_SLUG = "iris"
 
+MODRINTH_CATEGORY_LABELS = {
+    "adventure": "Приключения",
+    "cursed": "Проклятые",
+    "decoration": "Декорации",
+    "economy": "Экономика",
+    "equipment": "Снаряжение",
+    "food": "Еда",
+    "game-mechanics": "Механики",
+    "library": "Библиотеки",
+    "magic": "Магия",
+    "management": "Управление",
+    "minigame": "Мини-игры",
+    "mobs": "Мобы",
+    "optimization": "Оптимизация",
+    "social": "Социальные",
+    "storage": "Хранилища",
+    "technology": "Технологии",
+    "transportation": "Транспорт",
+    "utility": "Утилиты",
+    "worldgen": "Генерация мира",
+    "combat": "Бой",
+    "modded": "Для модов",
+    "realistic": "Реалистичные",
+    "simplistic": "Минимализм",
+    "themed": "Тематические",
+    "tweaks": "Твики",
+    "vanilla-like": "В стиле ванилы",
+    "cartoon": "Мультяшные",
+    "fantasy": "Фэнтези",
+    "semi-realistic": "Полуреалистичные",
+}
+CF_CATEGORY_LABELS = {
+    "world gen": "Генерация мира",
+    "technology": "Технологии",
+    "magic": "Магия",
+    "storage": "Хранилища",
+    "adventure and rpg": "Приключения и RPG",
+    "map and information": "Карты и информация",
+    "cosmetic": "Косметика",
+    "addons": "Дополнения",
+    "armor, tools, and weapons": "Броня, инструменты и оружие",
+    "server utility": "Серверные утилиты",
+    "food": "Еда",
+    "redstone": "Редстоун",
+    "twitch integration": "Интеграция Twitch",
+    "mcreator": "MCreator",
+    "utility & qol": "Утилиты и удобство",
+    "education": "Образование",
+    "performance": "Производительность",
+    "bug fixes": "Исправления",
+    "creativemode": "CreativeMode",
+    "horror": "Хоррор",
+    "api and library": "API и библиотеки",
+    "miscellaneous": "Разное",
+    "16x": "16x",
+    "32x": "32x",
+    "64x": "64x",
+    "128x": "128x",
+    "256x": "256x",
+    "512x and higher": "512x и выше",
+    "steampunk": "Стимпанк",
+    "photo realistic": "Фотореализм",
+    "modern": "Современные",
+    "medieval": "Средневековые",
+    "traditional": "Традиционные",
+    "animated": "Анимированные",
+    "mod support": "Поддержка модов",
+    "data packs": "Датапаки",
+    "font packs": "Шрифты",
+    "modjam 2025": "ModJam 2025",
+    "realistic": "Реалистичные",
+    "fantasy": "Фэнтези",
+    "vanilla": "В стиле ванилы",
+}
+
 
 class CatalogError(Exception):
     pass
@@ -275,7 +350,7 @@ class Catalog:
                 out[str(sha1).lower()] = version
         return out
 
-    def search_modrinth(self, query: str, ptype: str, mc_version: str, loader: str, sort: str, offset: int, limit: int = 20) -> dict[str, Any]:
+    def search_modrinth(self, query: str, ptype: str, mc_version: str, loader: str, sort: str, offset: int, limit: int = 20, category: str = "") -> dict[str, Any]:
         ptype = ptype if ptype in PROJECT_TYPES else "mod"
         facets: list[list[str]] = [[f"project_type:{ptype}"]]
         if mc_version:
@@ -285,6 +360,9 @@ class Catalog:
             if not loaders:
                 return {"items": [], "total": 0, "offset": offset, "limit": limit, "source": "modrinth", "note": "Для модов выберите инстанс с Fabric, Forge, NeoForge или Quilt."}
             facets.append([f"categories:{x}" for x in loaders])
+        category = str(category or "").strip()
+        if category:
+            facets.append([f"categories:{category}"])
         index_map = {"popular": "downloads", "downloads": "downloads", "updated": "updated", "newest": "newest", "relevance": "relevance", "follows": "follows"}
         index = index_map.get(sort, "downloads" if not (query or "").strip() else "relevance")
         data = self._mr_get(
@@ -564,7 +642,7 @@ class Catalog:
             return CatalogError("Слишком много запросов к CurseForge. Подождите немного или укажите свой API-ключ в настройках.")
         return CatalogError(f"Ошибка CurseForge: {text}")
 
-    def search_curseforge(self, query: str, ptype: str, mc_version: str, loader: str, sort: str, offset: int, limit: int = 20) -> dict[str, Any]:
+    def search_curseforge(self, query: str, ptype: str, mc_version: str, loader: str, sort: str, offset: int, limit: int = 20, category: str = "") -> dict[str, Any]:
         ptype = ptype if ptype in PROJECT_TYPES else "mod"
         class_id = CF_CLASS_IDS[ptype]
         sort_map = {"popular": 2, "downloads": 6, "updated": 3, "newest": 11, "relevance": 2}
@@ -586,6 +664,9 @@ class Catalog:
                 return {"items": [], "total": 0, "offset": offset, "limit": limit, "source": "curseforge", "note": "Для модов выберите инстанс с Fabric, Forge, NeoForge или Quilt."}
             if loader in CF_LOADER_IDS:
                 params["modLoaderType"] = CF_LOADER_IDS[loader]
+        category_id = str(category or "").strip()
+        if category_id.isdigit():
+            params["categoryId"] = int(category_id)
         data = self._cf_get("/mods/search", params=params, ttl=600)
         items = [self._normalize_cf_hit(h, ptype) for h in data.get("data") or []]
         pagination = data.get("pagination") or {}
@@ -831,13 +912,55 @@ class Catalog:
         }
 
     # ------------------------------------------------------------------ common
-    def search(self, source: str, query: str, ptype: str, mc_version: str, loader: str, sort: str, offset: int = 0, limit: int = 20) -> dict[str, Any]:
+    def categories(self, source: str, ptype: str) -> dict[str, Any]:
+        source = (source or "modrinth").lower()
+        ptype = ptype if ptype in PROJECT_TYPES else "mod"
+        if source == "curseforge":
+            data = self._cf_get("/categories", {"gameId": CURSEFORGE_GAME_ID}, ttl=86400)
+            rows = data.get("data") if isinstance(data, dict) else data
+            class_id = CF_CLASS_IDS[ptype]
+            items: list[dict[str, str]] = []
+            for row in rows or []:
+                if not isinstance(row, dict) or row.get("classId") != class_id:
+                    continue
+                parent = row.get("parentCategoryId")
+                if ptype == "mod" and parent not in (None, 0, class_id):
+                    continue
+                name = str(row.get("name") or "").strip()
+                if not name:
+                    continue
+                items.append({
+                    "id": str(row.get("id") or ""),
+                    "name": name,
+                    "label": CF_CATEGORY_LABELS.get(name.lower(), name),
+                })
+            items.sort(key=lambda item: item["label"].lower())
+            return {"source": "curseforge", "project_type": ptype, "items": items}
+        data = self._mr_get("/tag/category", ttl=86400)
+        items = []
+        for row in data if isinstance(data, list) else []:
+            if not isinstance(row, dict):
+                continue
+            if row.get("project_type") != ptype or row.get("header") != "categories":
+                continue
+            name = str(row.get("name") or "").strip()
+            if not name:
+                continue
+            items.append({
+                "id": name,
+                "name": name,
+                "label": MODRINTH_CATEGORY_LABELS.get(name.lower(), name.replace("-", " ").capitalize()),
+            })
+        items.sort(key=lambda item: item["label"].lower())
+        return {"source": "modrinth", "project_type": ptype, "items": items}
+
+    def search(self, source: str, query: str, ptype: str, mc_version: str, loader: str, sort: str, offset: int = 0, limit: int = 20, category: str = "") -> dict[str, Any]:
         source = (source or "modrinth").lower()
         if source == "curseforge":
-            result = self.search_curseforge(query, ptype, mc_version, loader, sort, offset, limit)
+            result = self.search_curseforge(query, ptype, mc_version, loader, sort, offset, limit, category)
             result["using_proxy"] = not bool((self.store.settings.get("cf_api_key") or "").strip())
             return result
-        return self.search_modrinth(query, ptype, mc_version, loader, sort, offset, limit)
+        return self.search_modrinth(query, ptype, mc_version, loader, sort, offset, limit, category)
 
     def detail(self, source: str, project_id: str, instance: dict[str, Any]) -> dict[str, Any]:
         source = (source or "modrinth").lower()

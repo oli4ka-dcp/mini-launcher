@@ -37,11 +37,40 @@ function canInstallItem(item) {
   return { ok: true };
 }
 
+function renderCatalogCategories() {
+  const box = $('catalogCategories');
+  if (!box) return;
+  const C = S.catalog;
+  const items = C.categories || [];
+  box.innerHTML = `<button type="button" class="chip${C.category ? '' : ' active'}" data-category="">Все категории</button>` +
+    items.map((it) => `<button type="button" class="chip${C.category === it.id ? ' active' : ''}" data-category="${esc(it.id)}" title="${esc(it.name || '')}">${esc(it.label || it.name || it.id)}</button>`).join('');
+}
+
+async function loadCatalogCategories(force = false) {
+  const C = S.catalog;
+  const key = `${C.source}:${C.type}`;
+  if (!force && C.categoriesKey === key && C.categories.length) { renderCatalogCategories(); return; }
+  C.categoriesKey = key;
+  C.categories = [];
+  renderCatalogCategories();
+  try {
+    const res = await callApi('catalog_categories', C.source, C.type);
+    if (`${S.catalog.source}:${S.catalog.type}` !== key) return;
+    S.catalog.categories = res.items || [];
+  } catch (e) {
+    if (`${S.catalog.source}:${S.catalog.type}` !== key) return;
+    S.catalog.categories = [];
+    S.catalog.categoriesKey = '';
+  }
+  renderCatalogCategories();
+}
+
 function updateCatalogControlsUI() {
   const C = S.catalog;
   const inst = activeInstance();
   document.querySelectorAll('#sourceSwitch button').forEach((b) => b.classList.toggle('active', b.dataset.source === C.source));
   document.querySelectorAll('#catalogTypes .chip').forEach((b) => b.classList.toggle('active', b.dataset.type === C.type));
+  renderCatalogCategories();
   const sort = $('catalogSort');
   if (sort) sort.value = C.sort;
   const only = $('catalogInstalledOnly');
@@ -188,7 +217,7 @@ async function loadCatalog(reset = true) {
   else { C.loadingMore = true; $('catalogMore').disabled = true; $('catalogMore').textContent = 'Загрузка…'; }
   updateCatalogControlsUI();
   try {
-    const res = await callApi('catalog_search', inst.id, C.source, C.query, C.type, C.sort, C.offset);
+    const res = await callApi('catalog_search', inst.id, C.source, C.query, C.type, C.sort, C.offset, C.category || '');
     if (seq !== C.seq || S.activeId !== inst.id) return;
     C.items = reset ? (res.items || []) : C.items.concat(res.items || []);
     C.total = Number(res.total) || 0;
@@ -232,12 +261,13 @@ async function enterCatalog() {
   }
   await ensureInstalledKeys(false).catch(() => {});
   if (S.page !== 'catalog' || S.activeId !== inst.id) return;
+  loadCatalogCategories().catch(() => {});
   loadCatalog(true);
 }
 
 function resetCatalogFilters() {
   const C = S.catalog;
-  C.query = ''; C.installedOnly = false; C.sort = 'popular';
+  C.query = ''; C.installedOnly = false; C.sort = 'popular'; C.category = '';
   const si = $('catalogSearch');
   if (si) si.value = '';
   updateCatalogControlsUI();
@@ -254,17 +284,35 @@ function bindCatalogEvents() {
       if (S.page === 'catalog') enterCatalog();
     } catch (err) { toast(err.message || String(err), 'error', 5500); updateCatalogControlsUI(); }
   });
-  $('sourceSwitch').addEventListener('click', (e) => {
+  $('sourceSwitch').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-source]');
     if (!b || b.dataset.source === S.catalog.source) return;
     S.catalog.source = b.dataset.source;
+    S.catalog.category = '';
+    S.catalog.categories = [];
+    S.catalog.categoriesKey = '';
     updateCatalogControlsUI();
+    loadCatalogCategories().catch(() => {});
     loadCatalog(true);
   });
   $('catalogTypes').addEventListener('click', (e) => {
     const b = e.target.closest('[data-type]');
     if (!b || b.dataset.type === S.catalog.type) return;
     S.catalog.type = b.dataset.type;
+    S.catalog.category = '';
+    S.catalog.categories = [];
+    S.catalog.categoriesKey = '';
+    updateCatalogControlsUI();
+    loadCatalogCategories().catch(() => {});
+    loadCatalog(true);
+  });
+  const catBox = $('catalogCategories');
+  if (catBox) catBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-category]');
+    if (!b) return;
+    const value = b.dataset.category || '';
+    if (value === S.catalog.category) return;
+    S.catalog.category = value;
     updateCatalogControlsUI();
     loadCatalog(true);
   });

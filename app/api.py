@@ -165,10 +165,14 @@ class Api:
 
     # ------------------------------------------------------------------ catalog
     @guard
-    def catalog_search(self, instance_id: str, source: str, query: str, project_type: str, sort: str, offset: int = 0) -> dict[str, Any]:
+    def catalog_search(self, instance_id: str, source: str, query: str, project_type: str, sort: str, offset: int = 0, category: str = "") -> dict[str, Any]:
         inst = self._store.get_instance(instance_id)
-        data = self._catalog.search(source, query, project_type, inst.get("mc_version") or "", inst.get("loader") or "vanilla", sort, int(offset or 0), 20)
+        data = self._catalog.search(source, query, project_type, inst.get("mc_version") or "", inst.get("loader") or "vanilla", sort, int(offset or 0), 20, category or "")
         return {"ok": True, **data}
+
+    @guard
+    def catalog_categories(self, source: str, project_type: str) -> dict[str, Any]:
+        return {"ok": True, **self._catalog.categories(source, project_type)}
 
     @guard
     def catalog_detail(self, instance_id: str, source: str, project_id: str) -> dict[str, Any]:
