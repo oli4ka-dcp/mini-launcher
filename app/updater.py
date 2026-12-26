@@ -24,6 +24,14 @@ from .tasks import TaskCancelled, TaskManager
 USER_AGENT = f"MiniLauncher/{__version__} updater"
 ALLOWED_HTTP_HOSTS = {"127.0.0.1", "localhost", "::1"}
 DEFAULT_TIMEOUT = 8
+PYINSTALLER_ENV_VARS = {
+    "_MEIPASS",
+    "_MEIPASS2",
+    "_PYI_APPLICATION_HOME_DIR",
+    "_PYI_ARCHIVE_FILE",
+    "_PYI_PARENT_PROCESS_LEVEL",
+    "_PYI_SPLASH_IPC",
+}
 
 
 def parse_version(value: Any) -> tuple[int, ...]:
@@ -320,10 +328,16 @@ class Updater:
         script = self._helper_script(os.getpid(), exe, new_path, str(pending.get("version") or ""))
         encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
         creationflags = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+        child_env = os.environ.copy()
+        for key in list(child_env):
+            if key.upper() in PYINSTALLER_ENV_VARS:
+                child_env.pop(key, None)
+        child_env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
         subprocess.Popen(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-EncodedCommand", encoded],
             creationflags=creationflags,
             close_fds=True,
+            env=child_env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -349,6 +363,10 @@ $new = {new_q}
 $bak = {bak_q}
 $version = {version_q}
 $log = {log_q}
+foreach ($pyiName in @('_MEIPASS','_MEIPASS2','_PYI_APPLICATION_HOME_DIR','_PYI_ARCHIVE_FILE','_PYI_PARENT_PROCESS_LEVEL','_PYI_SPLASH_IPC')) {{
+    Remove-Item -Path ("Env:" + $pyiName) -ErrorAction SilentlyContinue
+}}
+$env:PYINSTALLER_RESET_ENVIRONMENT = '1'
 function Write-UpdateLog([string]$text) {{ try {{ Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + "] " + $text) -Encoding UTF8 }} catch {{ }} }}
 function Start-LauncherOnce([string]$label) {{
     $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -PassThru -ErrorAction Stop

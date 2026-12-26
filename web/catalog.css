@@ -18,7 +18,7 @@
   position: sticky;
   top: calc(-1 * var(--catalog-pad-y, 14px));
   z-index: 30;
-  margin: 0 calc(-1 * var(--catalog-pad-x, 18px)) 8px;
+  margin: calc(-1 * var(--catalog-pad-y, 14px)) calc(-1 * var(--catalog-pad-x, 18px)) 8px;
   padding: 0 var(--catalog-pad-x, 18px) 1px;
   background: var(--bg, #fdf9f3);
   border-bottom: 1px solid var(--line);
