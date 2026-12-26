@@ -3,7 +3,6 @@
 
 const DONATION_PLATFORMS = [
   { id: 'donationalerts', name: 'DonationAlerts', note: 'Карты РФ и СНГ', url: 'https://www.donationalerts.com/r/oli_4ka' },
-  { id: 'kofi', name: 'Ko-fi', note: 'Зарубежные карты', url: '' },
 ];
 
 function normalizeDonationUrl(raw) {
