@@ -60,15 +60,21 @@ except ValueError:
     GUILD_ID = 0
 DB_PATH = BASE_DIR / "discord_tickets.db"
 FAQ_PATH = BASE_DIR.parent / "telegram-bot" / "faq.json"
-COLOR = 0xD99A3A
-COLOR_OK = 0x3FB950
+COLOR = 0x9BE564
+COLOR_OK = 0x57C785
 COLOR_ERR = 0xD24B3F
 MAX_TEXT = 2000
 
-VOICE_CATEGORY_NAME = "🔊 ГОЛОС"
-VOICE_PERMANENT_NAME = "🔊 Общий голос"
+INFO_CATEGORY_NAME = "🚀 О ЛАУНЧЕРЕ"
+COMMUNITY_CATEGORY_NAME = "💬 ОБЩЕНИЕ"
+SUPPORT_CATEGORY_NAME = "🎫 ПОДДЕРЖКА"
+TICKETS_CATEGORY_NAME = "🎫 ОБРАЩЕНИЯ"
+ARCHIVE_CATEGORY_NAME = "📁 АРХИВ"
+ADMIN_CATEGORY_NAME = "🛠 АДМИНИСТРАЦИЯ"
+VOICE_CATEGORY_NAME = COMMUNITY_CATEGORY_NAME
+VOICE_PERMANENT_NAME = "🔊 Голос"
 VOICE_GATEWAY_NAME = "➕ Создать комнату"
-VOICE_EXTRA_NAMES = ("🎮 Игровая комната", "🎧 Комната 1", "🎧 Комната 2")
+VOICE_EXTRA_NAMES: tuple[str, ...] = ()
 VOICE_TEMP_PREFIX = "🔊 Комната"
 VOICE_TEMP_LIMIT = 10
 VOICE_TEMP_MAX_NAME = 100
@@ -394,30 +400,29 @@ async def send_log(guild: discord.Guild | None, title: str, description: str) ->
 
 def server_panel_embed() -> discord.Embed:
     embed = discord.Embed(
-        title="💬 Поддержка Мини-Лаунчера",
+        title="💬 Поддержка MiniLauncher",
         description=(
-            "Нажмите **«✉️ Создать обращение»** — бот откроет для вас отдельный приватный канал, "
-            "где можно спокойно переписываться с поддержкой.\n\n"
-            "Пароль Microsoft и коды входа не отправляйте."
+            "Нужна помощь с лаунчером? Выберите действие ниже — помогу с установкой, модами, "
+            "серверами и другими вопросами.\n\nПароль Microsoft и коды входа не отправляйте."
         ),
         color=COLOR,
     )
-    embed.add_field(name="❓ Частые вопросы", value="Готовые ответы по разделам", inline=True)
-    embed.add_field(name="✉️ Создать обращение", value="Приватный канал под ваш вопрос", inline=True)
-    embed.add_field(name="📋 Мои обращения", value="Список ваших каналов и статусов", inline=True)
-    embed.set_footer(text="Обращения видны только вам и команде поддержки")
+    embed.add_field(name="Частые вопросы", value="Готовые ответы по установке, модам, скинам и серверам.", inline=True)
+    embed.add_field(name="Создать обращение", value="Приватный канал только для вас и поддержки.", inline=True)
+    embed.add_field(name="Мои обращения", value="Статусы и переписка по вашим обращениям.", inline=True)
+    embed.set_footer(text="MiniLauncher • поддержка")
     return embed
 
 
 def rules_embed() -> discord.Embed:
     embed = discord.Embed(
-        title="📌 Правила поддержки MiniLauncher",
-        description="Здесь помогают с запуском, каталогом, скинами, серверами и оформлением лаунчера.",
+        title="📌 Правила MiniLauncher",
+        description="Добро пожаловать! Это сообщество и поддержка Мини-Лаунчера.",
         color=COLOR,
     )
     embed.add_field(
         name="Как получить помощь",
-        value="Нажмите «✉️ Создать обращение» в канале <#{{support}}> или отправьте `/support`. Бот создаст приватный канал, где вы сможете описать проблему и общаться с поддержкой.",
+        value="Откройте канал <#{{support}}> и нажмите **«Создать обращение»** — бот создаст приватный канал для вашего вопроса.",
         inline=False,
     )
     embed.add_field(
@@ -426,11 +431,16 @@ def rules_embed() -> discord.Embed:
         inline=False,
     )
     embed.add_field(
-        name="Что нельзя",
-        value="Присылать пароль Microsoft, коды входа и платёжные данные. Поддержка их никогда не запрашивает.",
+        name="Общение",
+        value="Уважайте друг друга. Без спама, рекламы, оскорблений и обсуждения запрещённых вещей.",
         inline=False,
     )
-    embed.set_footer(text="Открытое обращение может закрыть его автор или поддержка")
+    embed.add_field(
+        name="Безопасность",
+        value="Никогда не отправляйте пароль Microsoft, коды входа и платёжные данные — поддержка их не запрашивает.",
+        inline=False,
+    )
+    embed.set_footer(text="MiniLauncher • правила")
     return embed
 
 
@@ -473,13 +483,15 @@ async def setup_guild(guild: discord.Guild, admin_member: discord.Member) -> dic
             await channel.edit(category=category, overwrites=overwrites, topic=topic[:1024])
         return channel
 
-    support_category = await ensure_category("📌 Поддержка", everyone_view=True)
-    support_channel = await ensure_channel("поддержка", support_category, everyone_view=True, topic="Панель поддержки MiniLauncher")
-    rules_channel = await ensure_channel("правила", support_category, everyone_view=True, topic="Правила поддержки MiniLauncher")
-    tickets_category = await ensure_category("🎫 Обращения", everyone_view=False)
-    archive_category = await ensure_category("📁 Архив обращений", everyone_view=False)
-    admin_category = await ensure_category("🛠 Администрация", everyone_view=False)
-    log_channel = await ensure_channel("логи-поддержки", admin_category, everyone_view=False, topic="Логи обращений MiniLauncher")
+    info_category = await ensure_category(INFO_CATEGORY_NAME, everyone_view=True)
+    community_category = await ensure_category(COMMUNITY_CATEGORY_NAME, everyone_view=True)
+    support_category = await ensure_category(SUPPORT_CATEGORY_NAME, everyone_view=True)
+    support_channel = await ensure_channel("панель", support_category, everyone_view=True, topic="Панель поддержки Мини-Лаунчера")
+    rules_channel = await ensure_channel("правила", info_category, everyone_view=True, topic="Правила и информация о сервере")
+    tickets_category = await ensure_category(TICKETS_CATEGORY_NAME, everyone_view=False)
+    archive_category = await ensure_category(ARCHIVE_CATEGORY_NAME, everyone_view=False)
+    admin_category = await ensure_category(ADMIN_CATEGORY_NAME, everyone_view=False)
+    log_channel = await ensure_channel("логи", admin_category, everyone_view=False, topic="Логи обращений и действий поддержки")
 
     config = save_guild_config(
         guild.id,
@@ -515,8 +527,8 @@ async def setup_guild(guild: discord.Guild, admin_member: discord.Member) -> dic
         rules_message = await rules_channel.send(embed=rules_embed_obj)
         save_guild_config(guild.id, rules_message_id=rules_message.id)
 
-    # Голосовая категория: постоянный канал и шлюз для временных комнат.
-    voice_category = None
+    # Голосовые каналы живут в категории «Общение»: один постоянный канал и шлюз.
+    voice_category = community_category
     voice_channels: list[discord.VoiceChannel] = []
     try:
         voice_overwrites: dict[Any, discord.PermissionOverwrite] = {
@@ -528,11 +540,6 @@ async def setup_guild(guild: discord.Guild, admin_member: discord.Member) -> dic
             voice_overwrites[voice_admin] = discord.PermissionOverwrite(view_channel=True, connect=True, speak=True, manage_channels=True, move_members=True)
         if staff_role is not None:
             voice_overwrites[staff_role] = discord.PermissionOverwrite(view_channel=True, connect=True, speak=True, manage_channels=True, move_members=True)
-        voice_category = discord.utils.get(guild.categories, name=VOICE_CATEGORY_NAME)
-        if voice_category is None:
-            voice_category = await guild.create_category(VOICE_CATEGORY_NAME, overwrites=voice_overwrites, reason="Настройка голосовых комнат MiniLauncher")
-        else:
-            await voice_category.edit(overwrites=voice_overwrites)
         for pos, voice_name in enumerate((VOICE_PERMANENT_NAME, *VOICE_EXTRA_NAMES, VOICE_GATEWAY_NAME)):
             channel = discord.utils.get(voice_category.voice_channels, name=voice_name) or discord.utils.get(guild.voice_channels, name=voice_name)
             if channel is None:
@@ -541,7 +548,7 @@ async def setup_guild(guild: discord.Guild, admin_member: discord.Member) -> dic
                 await channel.edit(category=voice_category, overwrites=voice_overwrites, position=pos)
             voice_channels.append(channel)
     except Exception:  # noqa: BLE001
-        logger.exception("Не удалось настроить голосовую категорию при /setup")
+        logger.exception("Не удалось настроить голосовые каналы при /setup")
 
     await send_log(
         guild,
@@ -611,14 +618,14 @@ async def create_ticket_channel(guild: discord.Guild, member: discord.Member, ca
 # ------------------------------------------------------------------ embeds
 def panel_embed() -> discord.Embed:
     embed = discord.Embed(
-        title="💬 Поддержка Мини-Лаунчера",
-        description="Выберите действие — я передам обращение администратору и пришлю ответ в личные сообщения.\n\nПароль Microsoft и коды входа не отправляйте.",
+        title="💬 Поддержка MiniLauncher",
+        description="Нужна помощь с лаунчером? Выберите действие ниже — я передам обращение администратору и пришлю ответ.\n\nПароль Microsoft и коды входа не отправляйте.",
         color=COLOR,
     )
-    embed.add_field(name="❓ Частые вопросы", value="Готовые ответы по разделам", inline=False)
-    embed.add_field(name="✉️ Написать в поддержку", value="Выберите тему и опишите проблему", inline=False)
-    embed.add_field(name="📋 Мои обращения", value="Статусы и переписка по вашим обращениям", inline=False)
-    embed.set_footer(text="Ответы приходят в личные сообщения от бота")
+    embed.add_field(name="Частые вопросы", value="Готовые ответы по установке, модам, скинам и серверам.", inline=True)
+    embed.add_field(name="Создать обращение", value="Выберите тему и опишите проблему.", inline=True)
+    embed.add_field(name="Мои обращения", value="Статусы и переписка по вашим обращениям.", inline=True)
+    embed.set_footer(text="MiniLauncher • поддержка")
     return embed
 
 

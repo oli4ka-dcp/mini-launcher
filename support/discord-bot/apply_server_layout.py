@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Настройка Discord-сервера MiniLauncher Support через REST API бота.
+"""Оформление Discord-сервера MiniLauncher: компактный хаб вокруг лаунчера.
 
-Скрипт идемпотентен: приводит сервер к целевому набору категорий и каналов
-(allowlist), создаёт/переименовывает/перемещает нужное, обновляет права
-и информационные сообщения (без дублей), а всё лишнее удаляет.
+Скрипт идемпотентно приводит сервер к новой структуре:
+- 3 видимые категории: «О лаунчере», «Общение», «Поддержка»;
+- один голосовой канал и шлюз для временных комнат;
+- скрытые категории обращений, архива и администрации;
+- обновляет карточки каналов без создания дублей.
 
 Запуск: python apply_server_layout.py
 """
@@ -22,8 +24,9 @@ ADMIN_USER_ID = "758016762355646726"
 BOT_USER_ID = "1586166343143784623"
 BOT_ROLE_ID = "1586168535254700144"
 STAFF_ROLE_ID = "1586171425574883533"
-COLOR = 0xD99A3A
-COLOR_OK = 0x3FB950
+
+COLOR = 0x9BE564
+COLOR_OK = 0x57C785
 
 P_VIEW = 1024
 P_SEND = 2048
@@ -43,18 +46,31 @@ PRIVATE_DENY = P_VIEW | P_SEND | P_HISTORY
 STAFF_ALLOW = P_VIEW | P_SEND | P_MANAGE_MSG | P_EMBED | P_ATTACH | P_HISTORY | P_REACTIONS
 STAFF_VOICE_ALLOW = P_VIEW | P_CONNECT | P_SPEAK | P_STREAM
 
-SUPPORT_CATEGORY = "📌 ПОДДЕРЖКА"
-MINILAUNCHER_CATEGORY = "🚀 MINILAUNCHER"
-COMMUNITY_CATEGORY = "💬 СООБЩЕСТВО"
+INFO_CATEGORY = "🚀 О ЛАУНЧЕРЕ"
+COMMUNITY_CATEGORY = "💬 ОБЩЕНИЕ"
+SUPPORT_CATEGORY = "🎫 ПОДДЕРЖКА"
 TICKETS_CATEGORY = "🎫 ОБРАЩЕНИЯ"
-ARCHIVE_CATEGORY = "📁 АРХИВ ОБРАЩЕНИЙ"
+ARCHIVE_CATEGORY = "📁 АРХИВ"
 ADMIN_CATEGORY = "🛠 АДМИНИСТРАЦИЯ"
-VOICE_CATEGORY = "🔊 ГОЛОС"
 
-PERMANENT_VOICE_NAME = "🔊 Общий голос"
-EXTRA_VOICE_NAMES = ("🎮 Игровая комната", "🎧 Комната 1", "🎧 Комната 2")
-GATEWAY_VOICE_NAME = "➕ Создать комнату"
-TEMP_VOICE_PREFIX = "🔊 Комната •"
+VOICE_GENERAL_NAME = "🔊 Голос"
+VOICE_GATEWAY_NAME = "➕ Создать комнату"
+TEMP_VOICE_PREFIX = "🔊 Комната"
+
+CATEGORY_ALIASES = {
+    INFO_CATEGORY: ("🚀 MINILAUNCHER",),
+    COMMUNITY_CATEGORY: ("💬 СООБЩЕСТВО",),
+    SUPPORT_CATEGORY: ("📌 ПОДДЕРЖКА",),
+    ARCHIVE_CATEGORY: ("📁 АРХИВ ОБРАЩЕНИЙ",),
+}
+
+CHANNEL_ALIASES = {
+    "установка": ("установка-и-гайд",),
+    "идеи": ("идеи-и-предложения",),
+    VOICE_GENERAL_NAME: ("🔊 Общий голос",),
+    "панель": ("поддержка",),
+    "логи": ("логи-поддержки",),
+}
 
 
 def load_env() -> dict[str, str]:
@@ -62,8 +78,8 @@ def load_env() -> dict[str, str]:
     for raw in ENV_PATH.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if line and not line.startswith("#") and "=" in line:
-            k, _, v = line.partition("=")
-            values[k.strip()] = v.strip().strip('"').strip("'")
+            key, _, value = line.partition("=")
+            values[key.strip()] = value.strip().strip('"').strip("'")
     return values
 
 
@@ -117,7 +133,7 @@ def main() -> None:
     channels = api("GET", f"/guilds/{GUILD_ID}/channels")
     by_id: dict[str, dict[str, Any]] = {str(c["id"]): c for c in channels}
 
-    # Роль поддержки
+    # Роль поддержки и цвет в стиле лаунчера
     try:
         api("PATCH", f"/guilds/{GUILD_ID}/roles/{STAFF_ROLE_ID}", {
             "name": "🛠 Поддержка",
@@ -129,7 +145,6 @@ def main() -> None:
     except Exception as exc:  # noqa: BLE001
         print("[warn] роль:", exc)
 
-    # Права роли бота: без «Перемещения участников» динамические голосовые комнаты не работают.
     try:
         bot_role = api("GET", f"/guilds/{GUILD_ID}/roles/{BOT_ROLE_ID}")
         role_perms = int(bot_role.get("permissions", 0))
@@ -139,36 +154,31 @@ def main() -> None:
         if not role_perms & (1 << 4):
             missing.append("Управление каналами (Manage Channels)")
         if missing:
-            print(
-                "[warn] роли бота «" + str(bot_role.get("name", BOT_ROLE_ID)) + "» не хватает прав: "
-                + ", ".join(missing)
-                + ". Выдайте их роли в настройках сервера или пригласите бота заново по ссылке с permissions=285338640."
-            )
+            print("[warn] роли бота не хватает прав: " + ", ".join(missing))
     except Exception as exc:  # noqa: BLE001
         print("[warn] проверка прав роли бота:", exc)
 
-    def find_channel(channel_type: int, name: str) -> dict[str, Any] | None:
+    def names_for(name: str, aliases: tuple[str, ...]) -> set[str]:
+        return {item.lower() for item in (name, *aliases)}
+
+    def find_channel(channel_type: int, names: set[str]) -> dict[str, Any] | None:
         for ch in by_id.values():
-            if int(ch.get("type", -1)) == channel_type and str(ch.get("name", "")).lower() == name.lower():
+            if int(ch.get("type", -1)) == channel_type and str(ch.get("name", "")).lower() in names:
                 return ch
         return None
 
     def ensure_category(name: str, position: int, perms: list[dict[str, Any]]) -> str:
-        existing = find_channel(4, name)
+        existing = find_channel(4, names_for(name, CATEGORY_ALIASES.get(name, ())))
+        payload = {"name": name, "position": position, "permission_overwrites": perms}
         if existing is None:
-            existing = api("POST", f"/guilds/{GUILD_ID}/channels", {
-                "name": name, "type": 4, "position": position, "permission_overwrites": perms,
-            })
-            by_id[str(existing["id"])] = existing
+            existing = api("POST", f"/guilds/{GUILD_ID}/channels", {"type": 4, **payload})
         else:
-            existing = api("PATCH", f"/channels/{existing['id']}", {
-                "name": name, "position": position, "permission_overwrites": perms,
-            })
-            by_id[str(existing["id"])] = existing
+            existing = api("PATCH", f"/channels/{existing['id']}", payload)
+        by_id[str(existing["id"])] = existing
         return str(existing["id"])
 
     def ensure_text(name: str, parent_id: str, position: int, perms: list[dict[str, Any]], topic: str = "") -> str:
-        existing = find_channel(0, name)
+        existing = find_channel(0, names_for(name, CHANNEL_ALIASES.get(name, ())))
         payload = {
             "name": name, "parent_id": parent_id, "position": position,
             "permission_overwrites": perms, "topic": topic[:1024],
@@ -181,7 +191,7 @@ def main() -> None:
         return str(existing["id"])
 
     def ensure_voice(name: str, parent_id: str, position: int, perms: list[dict[str, Any]]) -> str:
-        existing = find_channel(2, name)
+        existing = find_channel(2, names_for(name, CHANNEL_ALIASES.get(name, ())))
         payload = {"name": name, "parent_id": parent_id, "position": position, "permission_overwrites": perms}
         if existing is None:
             existing = api("POST", f"/guilds/{GUILD_ID}/channels", {"type": 2, **payload})
@@ -190,53 +200,38 @@ def main() -> None:
         by_id[str(existing["id"])] = existing
         return str(existing["id"])
 
-    # 1. Категории в нужном порядке (allowlist)
-    support_cat = ensure_category(SUPPORT_CATEGORY, 0, READ_ONLY_OVERWRITES)
-    minilauncher_cat = ensure_category(MINILAUNCHER_CATEGORY, 1, READ_ONLY_OVERWRITES)
-    community_cat = ensure_category(COMMUNITY_CATEGORY, 2, CHAT_OVERWRITES)
+    # 1. Категории: 3 видимые + 3 скрытые для обращений и администрации.
+    info_cat = ensure_category(INFO_CATEGORY, 0, READ_ONLY_OVERWRITES)
+    community_cat = ensure_category(COMMUNITY_CATEGORY, 1, CHAT_OVERWRITES)
+    support_cat = ensure_category(SUPPORT_CATEGORY, 2, READ_ONLY_OVERWRITES)
     tickets_cat = ensure_category(TICKETS_CATEGORY, 3, PRIVATE_OVERWRITES)
     archive_cat = ensure_category(ARCHIVE_CATEGORY, 4, PRIVATE_OVERWRITES)
     admin_cat = ensure_category(ADMIN_CATEGORY, 5, PRIVATE_OVERWRITES)
-    voice_cat = ensure_category(VOICE_CATEGORY, 6, VOICE_OVERWRITES)
-    desired_categories = [
-        support_cat, minilauncher_cat, community_cat, tickets_cat, archive_cat, admin_cat, voice_cat,
-    ]
+    desired_categories = [info_cat, community_cat, support_cat, tickets_cat, archive_cat, admin_cat]
 
-    # 2. Каналы (allowlist)
-    support_ch = ensure_text("поддержка", support_cat, 0, READ_ONLY_OVERWRITES, "Панель поддержки MiniLauncher — создайте обращение в приватном канале")
-    rules_ch = ensure_text("правила", support_cat, 1, READ_ONLY_OVERWRITES, "Правила и информация о поддержке MiniLauncher")
+    # 2. Каналы: 6 текстовых + 2 голосовых видимых, 1 скрытый лог.
+    news_ch = ensure_text("новости", info_cat, 0, READ_ONLY_OVERWRITES, "Новости и обновления Мини-Лаунчера")
+    guide_ch = ensure_text("установка", info_cat, 1, READ_ONLY_OVERWRITES, "Как скачать, установить и запустить Мини-Лаунчер")
+    rules_ch = ensure_text("правила", info_cat, 2, READ_ONLY_OVERWRITES, "Правила и информация о сервере")
 
-    news_ch = ensure_text("новости", minilauncher_cat, 0, READ_ONLY_OVERWRITES, "Новости и важные объявления MiniLauncher")
-    updates_ch = ensure_text("обновления", minilauncher_cat, 1, READ_ONLY_OVERWRITES, "Обновления лаунчера и бота")
-    guide_ch = ensure_text("установка-и-гайд", minilauncher_cat, 2, READ_ONLY_OVERWRITES, "Как скачать, установить и запустить MiniLauncher")
-    ideas_ch = ensure_text("идеи-и-предложения", minilauncher_cat, 3, CHAT_OVERWRITES, "Предложения по лаунчеру и серверу")
+    general_ch = ensure_text("общий-чат", community_cat, 0, CHAT_OVERWRITES, "Общение участников MiniLauncher")
+    ideas_ch = ensure_text("идеи", community_cat, 1, CHAT_OVERWRITES, "Идеи и предложения по лаунчеру и серверу")
+    general_voice = ensure_voice(VOICE_GENERAL_NAME, community_cat, 2, VOICE_OVERWRITES)
+    gateway_voice = ensure_voice(VOICE_GATEWAY_NAME, community_cat, 3, VOICE_OVERWRITES)
 
-    general_ch = ensure_text("общий-чат", community_cat, 0, CHAT_OVERWRITES, "Общее общение участников MiniLauncher")
-
-    log_ch = ensure_text("логи-поддержки", admin_cat, 0, PRIVATE_OVERWRITES, "Логи настроек и обращений поддержки")
-    admin_chat_ch = ensure_text("админ-чат", admin_cat, 1, PRIVATE_OVERWRITES, "Закрытый чат администрации")
-
-    voice_ids: list[str] = [ensure_voice(PERMANENT_VOICE_NAME, voice_cat, 0, VOICE_OVERWRITES)]
-    for pos, voice_name in enumerate(EXTRA_VOICE_NAMES, start=1):
-        voice_ids.append(ensure_voice(voice_name, voice_cat, pos, VOICE_OVERWRITES))
-    general_voice = voice_ids[0]
-    gateway_voice = ensure_voice(GATEWAY_VOICE_NAME, voice_cat, 1 + len(EXTRA_VOICE_NAMES), VOICE_OVERWRITES)
-    voice_ids.append(gateway_voice)
+    support_ch = ensure_text("панель", support_cat, 0, READ_ONLY_OVERWRITES, "Панель поддержки Мини-Лаунчера — создайте обращение в приватном канале")
+    log_ch = ensure_text("логи", admin_cat, 0, PRIVATE_OVERWRITES, "Логи обращений и действий поддержки")
 
     desired_channels = {
-        support_ch, rules_ch, news_ch, updates_ch, guide_ch, ideas_ch,
-        general_ch, log_ch, admin_chat_ch, *voice_ids,
+        news_ch, guide_ch, rules_ch, general_ch, ideas_ch,
+        general_voice, gateway_voice, support_ch, log_ch,
     }
     protected_categories = {tickets_cat, archive_cat}
     keep_ids = set(desired_categories) | desired_channels
 
-    # 3. Чистка: удаляем всё, что не входит в allowlist.
-    #    Каналы обращений/архива и временные голосовые комнаты «🔊 Комната •» сохраняем.
+    # 3. Удаляем лишние каналы и категории. Тикеты/архив и временные комнаты не трогаем.
     def is_temporary_voice(ch: dict[str, Any]) -> bool:
-        name = str(ch.get("name", ""))
-        return int(ch.get("type", -1)) == 2 and (
-            name.startswith(TEMP_VOICE_PREFIX.strip()) or name.startswith("🔊 Комната")
-        )
+        return int(ch.get("type", -1)) == 2 and str(ch.get("name", "")).startswith(TEMP_VOICE_PREFIX)
 
     deleted: list[str] = []
     extra_channels: list[dict[str, Any]] = []
@@ -252,7 +247,7 @@ def main() -> None:
         parent = str(ch.get("parent_id") or "")
         if parent in protected_categories:
             continue
-        if parent == voice_cat and is_temporary_voice(ch):
+        if parent == community_cat and is_temporary_voice(ch):
             continue
         extra_channels.append(ch)
 
@@ -279,11 +274,10 @@ def main() -> None:
     for pos, cid in enumerate(desired_categories):
         positions.append({"id": cid, "position": pos})
     for group in (
-        [support_ch, rules_ch],
-        [news_ch, updates_ch, guide_ch, ideas_ch],
-        [general_ch],
-        [log_ch, admin_chat_ch],
-        voice_ids,
+        [news_ch, guide_ch, rules_ch],
+        [general_ch, ideas_ch, general_voice, gateway_voice],
+        [support_ch],
+        [log_ch],
     ):
         for pos, cid in enumerate(group):
             positions.append({"id": cid, "position": pos})
@@ -292,20 +286,24 @@ def main() -> None:
     except Exception as exc:  # noqa: BLE001
         print("[warn] порядок каналов:", exc)
 
-    # 5. Сообщения: обновляем существующие по заголовку embed, не создаём дубли.
-    #    Закрепление (pin) не используется: у бота нет права Pin Messages.
-    def upsert_message(channel_id: str, title: str, payload: dict[str, Any]) -> str:
+    # 5. Карточки: обновляем существующие сообщения бота (в том числе со старыми заголовками), не плодим дубли.
+    def upsert_card(
+        channel_id: str,
+        title: str,
+        payload: dict[str, Any],
+        legacy_titles: tuple[str, ...] = (),
+    ) -> str:
         try:
-            history = api("GET", f"/channels/{channel_id}/messages?limit=100")
+            history = api("GET", f"/channels/{channel_id}/messages?limit=100") or []
         except Exception:  # noqa: BLE001
             history = []
+        allowed_titles = {title, *legacy_titles}
         existing_id = None
-        for msg in history or []:
-            author = msg.get("author") or {}
-            if str(author.get("id", "")) != BOT_USER_ID:
+        for msg in history:
+            if str((msg.get("author") or {}).get("id", "")) != BOT_USER_ID:
                 continue
             for emb in msg.get("embeds") or []:
-                if str(emb.get("title", "")) == title:
+                if str(emb.get("title", "")) in allowed_titles:
                     existing_id = str(msg["id"])
                     break
             if existing_id:
@@ -318,93 +316,81 @@ def main() -> None:
 
     panel_embed = embed(
         "💬 Поддержка MiniLauncher",
-        "Нажмите **«✉️ Создать обращение»** — бот откроет отдельный приватный канал, где вы сможете спокойно переписываться с поддержкой.\n\nПароль Microsoft и коды входа не отправляйте.",
+        "Нужна помощь с лаунчером? Выберите действие ниже — помогу с установкой, модами, серверами и другими вопросами.\n\nПароль Microsoft и коды входа не отправляйте.",
         fields=[
-            ("🛠 Что здесь есть", "• Приватный канал под ваш вопрос\n• Переписка с поддержкой как в обычном чате\n• FAQ по лаунчеру и модам\n• Архив обращений и статусы", False),
-            ("❓ Частые вопросы", "Готовые ответы по установке, модам, скинам, серверам и аккаунту — кнопка ниже.", False),
-            ("📋 Мои обращения", "Список ваших обращений и быстрый переход в канал.", False),
+            ("Частые вопросы", "Готовые ответы по установке, модам, скинам и серверам.", True),
+            ("Создать обращение", "Приватный канал только для вас и поддержки.", True),
+            ("Мои обращения", "Статусы и переписка по вашим обращениям.", True),
         ],
-        footer="Обращения видны только вам и команде поддержки",
+        footer="MiniLauncher • поддержка",
     )
     panel_components = [{
         "type": 1,
         "components": [
-            {"type": 2, "style": 2, "label": "❓ Частые вопросы", "custom_id": "support_panel_faq"},
-            {"type": 2, "style": 1, "label": "✉️ Создать обращение", "custom_id": "support_panel_new"},
-            {"type": 2, "style": 2, "label": "📋 Мои обращения", "custom_id": "support_panel_list"},
+            {"type": 2, "style": 2, "label": "Частые вопросы", "custom_id": "support_panel_faq"},
+            {"type": 2, "style": 1, "label": "Создать обращение", "custom_id": "support_panel_new"},
+            {"type": 2, "style": 2, "label": "Мои обращения", "custom_id": "support_panel_list"},
         ],
     }]
-    upsert_message(support_ch, panel_embed["title"], {"embeds": [panel_embed], "components": panel_components})
+    upsert_card(support_ch, panel_embed["title"], {"embeds": [panel_embed], "components": panel_components})
 
     rules_embed = embed(
-        "📌 Правила MiniLauncher Support",
-        "Добро пожаловать! Это пространство MiniLauncher: поддержка, новости, гайды и общение.",
+        "📌 Правила MiniLauncher",
+        "Добро пожаловать! Это сообщество и поддержка Мини-Лаунчера.",
         fields=[
-            ("🆘 Как получить помощь", f"Откройте <#{support_ch}> и нажмите **«✉️ Создать обращение»**. Бот создаст приватный канал — опишите проблему и общайтесь там с поддержкой.", False),
-            ("📝 Что приложить", "Версию лаунчера, версию Windows, что делали и что произошло. При необходимости — последние строки лога из `%APPDATA%\\MiniLauncher\\logs`.", False),
-            ("🤝 Общение", "Уважайте друг друга. Без спама, рекламы, оскорблений, травли и обсуждения запрещённых вещей. Не создавайте обращения ради шутки.", False),
-            ("🔐 Безопасность", "Никогда не отправляйте пароль Microsoft, коды входа и платёжные данные. Поддержка их не запрашивает.", False),
-            ("👮 Администрация", "Поддержка и администрация могут закрыть обращение и перенести его в архив. Спорные ситуации решает владелец сервера.", False),
+            ("Как получить помощь", f"Откройте <#{support_ch}> и нажмите **«Создать обращение»** — бот создаст приватный канал для вашего вопроса.", False),
+            ("Что приложить", "Версию лаунчера, версию Windows, что делали и что произошло. При необходимости — последние строки лога из `%APPDATA%\\MiniLauncher\\logs`.", False),
+            ("Общение", "Уважайте друг друга. Без спама, рекламы, оскорблений и обсуждения запрещённых вещей.", False),
+            ("Безопасность", "Никогда не отправляйте пароль Microsoft, коды входа и платёжные данные — поддержка их не запрашивает.", False),
         ],
-        footer="Спасибо, что вы с нами!",
+        footer="MiniLauncher • правила",
     )
-    upsert_message(rules_ch, rules_embed["title"], {"embeds": [rules_embed]})
+    upsert_card(rules_ch, rules_embed["title"], {"embeds": [rules_embed]}, legacy_titles=("📌 Правила MiniLauncher Support",))
 
-    info_cards: list[tuple[str, dict[str, Any]]] = [
+    info_cards: list[tuple[str, dict[str, Any], tuple[str, ...]]] = [
         (news_ch, embed(
-            "🚀 MiniLauncher Support",
-            "Официальный Discord-сервер **Мини-Лаунчера**: здесь можно получить помощь, следить за обновлениями, читать гайды и общаться с другими игроками.",
+            "🚀 MiniLauncher",
+            "Официальный сервер **Мини-Лаунчера**: новости, гайд по установке, общение и поддержка в одном месте.",
             fields=[
-                ("🆘 Поддержка", f"Первым делом загляните в <#{support_ch}>: там панель создания обращения и частые вопросы.", False),
-                ("🚀 Лаунчер", f"Новости — <#{news_ch}>, обновления — <#{updates_ch}>, гайд по установке — <#{guide_ch}>.", False),
-                ("💬 Общение", f"Общий чат — <#{general_ch}>, идеи — <#{ideas_ch}>, голосовые комнаты — категория «{VOICE_CATEGORY}».", False),
+                ("Поддержка", f"Панель помощи — в <#{support_ch}>. Частые вопросы и обращения доступны в один клик.", False),
+                ("Лаунчер", f"Актуальные новости — здесь, гайд по установке — в <#{guide_ch}>. Текущая версия: **3.13.10**.", False),
+                ("Общение", f"Чат — <#{general_ch}>, идеи — <#{ideas_ch}>, голос — <#{general_voice}>.", False),
             ],
-            footer="MiniLauncher • поддержка и сообщество",
-        )),
-        (updates_ch, embed(
-            "Мини-Лаунчер 3.7.0 — поддержка в Telegram и Discord",
-            "В версии 3.7.0 окно поддержки стало удобнее: теперь в нём два канала — Telegram и Discord.",
-            fields=[
-                ("Что нового", "• В окне «Поддержка» появилась кнопка Discord-сервера\n• На сервере работают приватные каналы обращений\n• Бот обновления: FAQ по разделам, интерактивный список обращений и кнопки для администратора", False),
-                ("Как начать", f"Откройте <#{support_ch}> и нажмите «✉️ Создать обращение» или выберите Telegram-бота в лаунчере.", False),
-            ],
-            color=COLOR_OK,
-            footer="26 декабря 2026 • MiniLauncher",
-        )),
+            footer="MiniLauncher • сообщество и поддержка",
+        ), ("🚀 MiniLauncher Support",)),
         (guide_ch, embed(
             "🛠 Установка и первый запуск MiniLauncher",
             "Короткий гайд для новых игроков.",
             fields=[
-                ("1. Скачайте лаунчер", "EXE с официального сайта или канала. Установка не требуется.", False),
-                ("2. Запустите", "Нужны Windows 10/11 и WebView2 (обычно уже установлен). Запустите EXE.", False),
+                ("1. Скачайте лаунчер", "Установщик с официального сайта или из бота поддержки. Установка не требуется: запустите EXE.", False),
+                ("2. Запустите", "Нужны Windows 10/11 и WebView2 (обычно уже установлен).", False),
                 ("3. Создайте инстанс", "Откройте вкладку «Инстансы» → «Новый инстанс», выберите версию Minecraft, загрузчик и память → «Создать инстанс».", False),
                 ("4. Играйте", "На главной нажмите «Играть». Моды, ресурспаки и шейдеры ставятся из вкладки «Каталог».", False),
-                ("🆘 Если что-то не работает", f"Создайте обращение в <#{support_ch}> и приложите последние строки лога из `%APPDATA%\\MiniLauncher\\logs`.", False),
+                ("Если что-то не работает", f"Создайте обращение в <#{support_ch}> и приложите последние строки лога из `%APPDATA%\\MiniLauncher\\logs`.", False),
             ],
             footer="MiniLauncher • установка и запуск",
-        )),
+        ), ()),
         (general_ch, embed(
             "👋 Добро пожаловать в общий чат!",
-            "Здесь можно просто общаться и делиться идеями. Для голосового общения загляните в категорию «" + VOICE_CATEGORY + "».",
+            "Здесь можно общаться и делиться идеями. Для голоса загляните в канал «" + VOICE_GENERAL_NAME + "».",
             fields=[
-                ("Полезные каналы", f"🆘 <#{support_ch}> · 🚀 <#{news_ch}> · 💡 <#{ideas_ch}>", False),
+                ("Полезные каналы", f"Поддержка — <#{support_ch}> · Новости — <#{news_ch}> · Идеи — <#{ideas_ch}>", False),
                 ("Правила", f"Коротко — в <#{rules_ch}>. Без спама, рекламы и токсичности.", False),
             ],
-            footer="Приятного общения!",
-        )),
+            footer="MiniLauncher • приятного общения",
+        ), ()),
         (ideas_ch, embed(
             "💡 Идеи и предложения",
             "Есть идея для лаунчера или сервера? Напишите её здесь: что улучшить, как это должно работать и зачем.",
-            footer="Спасибо за идеи!",
-        )),
+            footer="MiniLauncher • спасибо за идеи",
+        ), ()),
     ]
-    for channel_id, card in info_cards:
+    for channel_id, card, legacy in info_cards:
         try:
-            upsert_message(channel_id, card["title"], {"embeds": [card]})
+            upsert_card(channel_id, card["title"], {"embeds": [card]}, legacy_titles=legacy)
         except Exception as exc:  # noqa: BLE001
             print(f"[warn] сообщение в канале {channel_id}: {exc}")
 
-    # Итоговая сводка
     fresh = api("GET", f"/guilds/{GUILD_ID}/channels")
     cats = sorted([c for c in fresh if int(c["type"]) == 4], key=lambda c: int(c.get("position", 0)))
     print("Удалено:", ", ".join(deleted) if deleted else "ничего")
@@ -418,10 +404,7 @@ def main() -> None:
             f"{c['name']} ({'voice' if int(c['type']) == 2 else 'text'}) [{c['id']}]" for c in kids
         ) or "—"
         print(f"  {cat['name']} [{cat['id']}]: {names}")
-    print(
-        f"Голос: постоянные комнаты {len(EXTRA_VOICE_NAMES) + 1} шт. (общий [{general_voice}] + запасные), "
-        f"шлюз «{GATEWAY_VOICE_NAME}» [{gateway_voice}] | инвайт: ruXCpJDeB9"
-    )
+    print(f"Голос: «{VOICE_GENERAL_NAME}» [{general_voice}] + шлюз «{VOICE_GATEWAY_NAME}» [{gateway_voice}] | инвайт: ruXCpJDeB9")
 
 
 if __name__ == "__main__":
