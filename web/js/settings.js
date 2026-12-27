@@ -60,7 +60,7 @@ function renderMsAuth() {
     loginBtn.title = auth.configured ? 'Войти через Microsoft' : 'Сначала укажите Client ID приложения';
   }
   if (msg && !pending && !account) {
-    msg.className = 'inline-status ' + (!auth.configured ? '' : '');
+    msg.className = 'inline-status';
     msg.textContent = auth.configured ? '' : 'Для входа нужен Client ID приложения Microsoft — укажите его в настройке ниже.';
   }
   const details = document.querySelector('.ms-client-details');
@@ -189,7 +189,7 @@ async function openNicknameModal() {
     <div class="modal-head"><div><h3>Офлайн-профиль</h3><p>Никнейм для одиночной игры и серверов с online-mode=false</p></div><button type="button" class="modal-close" data-close-modal>${icon('close')}</button></div>
     <div class="modal-body">
       <div class="field"><label for="nickInput">Никнейм</label><input type="text" id="nickInput" class="input" maxlength="16" value="${esc(S.settings.nickname || 'Steve')}" autocomplete="off" spellcheck="false"><small>3–16 символов: латинские буквы, цифры и «_».</small></div>
-      <div class="note-line">${icon('info')}<span>Офлайн-режим подходит для тестов, одиночной игры и серверов с <code>online-mode=false</code>. Для официальных серверов нужен вход Microsoft — добавим его позже.</span></div>
+      <div class="note-line">${icon('info')}<span>Офлайн-режим подходит для одиночной игры и серверов с <code>online-mode=false</code>. Для официальных серверов нужен вход Microsoft (бета) — настройте его в «Настройках → Аккаунт Microsoft».</span></div>
     </div>
     <div class="modal-foot"><button type="button" class="btn btn-secondary" data-close-modal>Отмена</button><button type="button" class="btn btn-primary" id="nickSave">Сохранить</button></div>
   </div></div>`);

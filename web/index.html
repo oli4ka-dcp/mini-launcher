@@ -52,7 +52,7 @@
     <div class="brand">
       <img class="brand-logo" src="assets/icon.png" alt="">
       <div class="brand-text"><b>мини</b><span>лаунчер</span></div>
-      <span class="brand-ver">3.13.12</span>
+      <span class="brand-ver">3.13.13</span>
     </div>
 
     <button class="profile-row" id="profileCard" type="button" title="Изменить офлайн-никнейм">
@@ -67,13 +67,13 @@
       <button type="button" class="nav-btn" data-page="instances"><svg class="ic"><use href="#i-cube"></use></svg><span>Инстансы</span><b class="nav-count" id="navInstancesCount">0</b></button>
       <button type="button" class="nav-btn" data-page="settings"><svg class="ic"><use href="#i-settings"></use></svg><span>Настройки</span></button>
       <div class="nav-sep"></div>
-      <button type="button" class="nav-btn" data-page="skins"><svg class="ic"><use href="#i-user"></use></svg><span>Скины</span></button>
+      <button type="button" class="nav-btn" data-page="skins"><svg class="ic"><use href="#i-user"></use></svg><span>Скины</span><span class="nav-beta" title="Функция в бете: возможны ошибки">бета</span></button>
       <button type="button" class="nav-btn" data-page="servers"><svg class="ic"><use href="#i-server"></use></svg><span>Серверы</span></button>
       <button type="button" class="nav-btn" data-page="support"><svg class="ic"><use href="#i-info"></use></svg><span>Поддержка</span></button>
     </nav>
 
     <div class="side-bottom">
-      <div class="side-foot"><span>v3.13.12</span><span id="footSize">—</span></div>
+      <div class="side-foot"><span>v3.13.13</span><span id="footSize">—</span></div>
       <button type="button" class="side-donate-btn" id="btnDonate" title="Автору на кофе" aria-label="Автору на кофе">
         <svg class="ic" aria-hidden="true"><use href="#i-coffee"></use></svg><span>Автору на кофе</span>
       </button>
@@ -92,7 +92,7 @@
         <div id="homeEmpty" class="panel empty hidden">
           <img class="empty-pixel" src="assets/block.png" alt="">
           <h2>Создайте первый инстанс</h2>
-          <p>Инстанс — отдельная версия Minecraft со своими модами, ресурспаками, шейдерами и мирами. Для тестов доступен офлайн-вход, а игра запускается без консольного окна.</p>
+          <p>Инстанс — отдельная версия Minecraft со своими модами, ресурспаками, шейдерами и мирами. Для игры без лицензии доступен офлайн-вход, а игра запускается без консольного окна.</p>
           <div class="empty-actions">
             <button type="button" class="btn btn-primary" id="btnEmptyCreate"><svg class="ic"><use href="#i-plus"></use></svg><span>Создать инстанс</span></button>
             <button type="button" class="btn btn-secondary" id="btnEmptyFabric">Fabric 1.21.1</button>
@@ -274,11 +274,11 @@
         </div>
         <div class="panel settings-card ms-auth-panel">
           <div class="panel-head">
-            <div><h3>Аккаунт Microsoft</h3><p>Официальный вход для лицензионного Minecraft Java Edition</p></div>
+            <div><h3>Аккаунт Microsoft <span class="badge amber" title="Функция в бете: возможны ошибки">Бета</span></h3><p>Официальный вход для лицензионного Minecraft Java Edition</p></div>
             <span class="badge" id="msAuthBadge">не подключён</span>
           </div>
           <div id="msAuthSignedOut">
-            <p class="ms-auth-lead">Войдите через Microsoft, чтобы играть на серверах с проверкой лицензии. Пароль Microsoft вводится только на сайте Microsoft — лаунчер его не видит.</p>
+            <p class="ms-auth-lead">Войдите через Microsoft, чтобы играть на серверах с проверкой лицензии. Вход пока в бете — возможны ошибки. Пароль Microsoft вводится только на сайте Microsoft — лаунчер его не видит.</p>
             <div class="ms-auth-actions">
               <button type="button" class="btn btn-primary btn-sm" id="btnMsLogin">Войти через Microsoft</button>
             </div>
@@ -305,11 +305,11 @@
             <div class="inline-status" id="msLoginStatus"></div>
           </div>
           <details class="adv-details ms-client-details">
-            <summary>Настройка для владельца лаунчера (Client ID)</summary>
+            <summary>Настройка входа Microsoft (Client ID)</summary>
             <div class="field">
               <label for="msClientId">Client ID приложения Microsoft Azure</label>
               <div class="input-row"><input type="text" id="msClientId" class="input" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" spellcheck="false"><button type="button" class="btn btn-secondary btn-sm" id="btnMsSaveClient">Сохранить</button></div>
-              <small>Публичный идентификатор приложения (не секрет). Нужен для входа через Microsoft; инструкция — в README.</small>
+              <small>Публичный идентификатор приложения (не секрет). Нужен для входа через Microsoft (бета).</small>
               <div class="inline-status" id="msClientStatus"></div>
             </div>
           </details>
@@ -343,18 +343,18 @@
           </div>
 
           <div class="panel settings-card settings-wide" id="appUpdateCard">
-            <div class="panel-head"><div><h3>Обновления лаунчера</h3><p>Проверка новой версии и обновление по кнопке</p></div><span class="badge" id="appUpdateBadge">3.13.12</span></div>
+            <div class="panel-head"><div><h3>Обновления лаунчера</h3><p>Проверка новой версии и обновление по кнопке</p></div><span class="badge" id="appUpdateBadge">3.13.13</span></div>
             <div class="update-row">
               <div class="inline-status" id="appUpdateStatus">—</div>
               <div class="update-actions"><button type="button" class="btn btn-secondary btn-sm" id="btnCheckUpdate"><svg class="ic"><use href="#i-refresh"></use></svg><span>Проверить обновления</span></button><button type="button" class="btn btn-primary btn-sm hidden" id="btnInstallUpdate"><svg class="ic"><use href="#i-download"></use></svg><span>Скачать и обновить</span></button></div>
             </div>
             <details class="adv-details update-history-details" id="updateHistoryDetails"><summary>История версий</summary><div class="update-history" id="updateHistoryList"></div></details>
-            <details class="adv-details update-feed-details"><summary>Источник обновлений (latest.json)</summary><div class="field"><label for="setUpdateUrl">Ссылка на манифест обновлений</label><input type="text" id="setUpdateUrl" class="input" placeholder="https://example.ru/updates/latest.json" autocomplete="off" spellcheck="false"><small>Файл latest.json на лендинге или GitHub Pages: версия, ссылка на EXE и SHA-256. Для локального теста можно задать переменную MINI_LAUNCHER_UPDATE_URL.</small></div></details>
+            <details class="adv-details update-feed-details"><summary>Источник обновлений (latest.json)</summary><div class="field"><label for="setUpdateUrl">Ссылка на манифест обновлений</label><input type="text" id="setUpdateUrl" class="input" placeholder="https://example.ru/updates/latest.json" autocomplete="off" spellcheck="false"><small>Файл latest.json на лендинге или GitHub Pages: версия, ссылка на EXE и SHA-256.</small></div></details>
           </div>
 
           <div class="panel settings-card settings-wide">
             <div class="about-row">
-              <div class="about-brand"><img src="assets/icon.png" alt=""><div><b>Мини-Лаунчер <span id="aboutVersion">3.13.12</span></b><small id="aboutSize">—</small><small id="aboutData" class="mono">—</small></div></div>
+              <div class="about-brand"><img src="assets/icon.png" alt=""><div><b>Мини-Лаунчер <span id="aboutVersion">3.13.13</span></b><small id="aboutSize">—</small><small id="aboutData" class="mono">—</small></div></div>
               <button type="button" class="btn btn-secondary btn-sm" id="btnOpenData"><svg class="ic"><use href="#i-folder-open"></use></svg><span>Папка данных</span></button>
             </div>
           </div>
@@ -366,7 +366,7 @@
         <div class="skins-layout">
           <div class="panel skins-profile-card">
             <div class="panel-head">
-              <div><h3>Скин Ely.by</h3><p>Один ник для офлайн-профиля и Ely.by</p></div>
+              <div><h3>Скин Ely.by <span class="badge amber" title="Функция в бете: возможны ошибки">Бета</span></h3><p>Один ник для офлайн-профиля и Ely.by</p></div>
               <span class="badge accent">Ely.by</span>
             </div>
             <div class="field">

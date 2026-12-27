@@ -1817,3 +1817,6 @@ body { color: #2e190d; }
 .update-history-item li, .update-changes-list li { font-size: 10.5px; line-height: 1.45; color: var(--text-2); }
 .update-changes-list { margin-bottom: 9px; }
 .update-date { font-size: 10px; color: var(--muted); margin: -4px 0 8px; }
+
+/* Бета-метка в навигации */
+.nav-beta { margin-left: auto; padding: 1px 5px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 8.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.4; }

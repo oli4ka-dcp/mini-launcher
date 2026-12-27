@@ -1,7 +1,7 @@
 /* Мини-Лаунчер — ядро интерфейса: состояние, API, навигация, задачи, уведомления */
 'use strict';
 
-const PAGE_TITLES = { home: 'Играть', catalog: 'Каталог', content: 'Содержимое', instances: 'Инстансы', settings: 'Настройки', skins: 'Скины', servers: 'Серверы', support: 'Поддержка' };
+const PAGE_TITLES = { home: 'Играть', catalog: 'Каталог', content: 'Содержимое', instances: 'Инстансы', settings: 'Настройки', skins: 'Скины (бета)', servers: 'Серверы', support: 'Поддержка' };
 const LOADER_NAMES = { vanilla: 'Vanilla', fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt' };
 const LOADER_BADGE = { vanilla: 'line', fabric: 'accent', forge: 'amber', neoforge: 'blue', quilt: 'purple' };
 const TYPE_NAMES = { mod: 'Моды', resourcepack: 'Ресурспаки', shader: 'Шейдеры' };

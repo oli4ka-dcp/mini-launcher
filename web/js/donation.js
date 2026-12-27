@@ -1,4 +1,4 @@
-/* Поддержка проекта: ссылки на площадки подставляются сюда после регистрации */
+/* Поддержка проекта: DonationAlerts */
 'use strict';
 
 const DONATION_PLATFORMS = [
@@ -18,15 +18,13 @@ function donationOptionHtml(platform) {
   return `<button type="button" class="donate-option${ready ? '' : ' is-soon'}" data-donate-id="${esc(platform.id)}"${ready ? '' : ' disabled'}>
     <span class="donate-icon" aria-hidden="true">${icon('coffee')}</span>
     <span class="donate-text"><strong>${esc(platform.name)}</strong><small>${esc(platform.note)}</small></span>
-    <span class="donate-action">${ready ? `Открыть ${icon('external')}` : 'Скоро'}</span>
+    <span class="donate-action">${ready ? `Открыть ${icon('external')}` : 'Недоступно'}</span>
   </button>`;
 }
 
 function openDonateModal() {
-  const readyCount = DONATION_PLATFORMS.filter((p) => normalizeDonationUrl(p.url)).length;
-  const note = readyCount
-    ? (readyCount < DONATION_PLATFORMS.length ? 'Остальные способы поддержки появятся позже.' : 'Оплата откроется в браузере на странице выбранной площадки.')
-    : 'Ссылки на поддержку скоро появятся — спасибо, что интересуешься проектом.';
+  const hasReady = DONATION_PLATFORMS.some((p) => normalizeDonationUrl(p.url));
+  const note = hasReady ? 'Оплата откроется в браузере на странице выбранной площадки.' : 'Способы поддержки временно недоступны.';
   openModal(`<div class="overlay" data-overlay="1"><div class="modal donate-modal" role="dialog" aria-modal="true" aria-labelledby="donateTitle">
     <div class="modal-head"><div><h3 id="donateTitle">Автору на кофе</h3><p>Лаунчер бесплатный — спасибо за поддержку</p></div><button type="button" class="modal-close" data-close-modal title="Закрыть" aria-label="Закрыть">${icon('close')}</button></div>
     <div class="modal-body">
