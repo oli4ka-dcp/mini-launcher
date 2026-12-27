@@ -28,7 +28,7 @@ const S = {
   launching: new Set(), installing: new Set(), watches: new Map(), prevExit: {}, launcherMinimizedForGame: false,
   installedByKey: new Map(), installedLoadedFor: null,
   catalog: { source: 'modrinth', type: 'mod', query: '', sort: 'popular', category: '', categories: [], categoriesKey: '', offset: 0, total: 0, items: [], loading: false, loadingMore: false, loadMoreFailed: false, seq: 0, error: null, note: '', installedOnly: false },
-  content: { data: null, tab: 'mods', loading: false },
+  content: { data: null, tab: 'mods', loading: false, category: 'all', sort: 'name' },
   instanceView: null, updates: null,
   support: { configured: false, bot_online: false, direct_available: false, ticket: null, messages: [], faq: [], error: '', loading: false, sending: false, pollBusy: false, timer: null, lastCount: -1, faqSig: '' },
   skins: { loading: false, state: null, error: null, preview: null, previewLoading: false, previewError: null, busy: false },
@@ -384,8 +384,6 @@ function applyState(res, opts = {}) {
     if (instancesChanged || runningChanged || activeChanged) renderInstances();
   } else if (S.page === 'catalog') {
     if (activeChanged) enterCatalog();
-  }   else if (S.page === 'settings') {
-    updateCfModeBadge();
   } else if (S.page === 'servers' && typeof refreshServersOverview === 'function' && !S.servers.busy) {
     refreshServersOverview({ silent: true });
   }

@@ -494,6 +494,22 @@ class Catalog:
         except Exception:
             return {"project_id": project_id, "title": project_id, "slug": project_id, "icon_url": "", "project_type": "mod", "source": "modrinth"}
 
+    def mr_project_categories(self, project_ids: list[str]) -> dict[str, list[str]]:
+        ids = [str(x) for x in project_ids if x]
+        out: dict[str, list[str]] = {}
+        skip = {"fabric", "forge", "quilt", "neoforge", "minecraft", "mod", "resourcepack", "shader"}
+        for i in range(0, len(ids), 100):
+            chunk = ids[i:i + 100]
+            try:
+                rows = self._mr_get("/projects", {"ids": json.dumps(chunk)}, ttl=86400)
+            except Exception:
+                continue
+            for row in rows if isinstance(rows, list) else []:
+                if isinstance(row, dict) and row.get("id"):
+                    cats = [str(c) for c in (row.get("categories") or []) if str(c).lower() not in skip]
+                    out[str(row["id"])] = cats[:10]
+        return out
+
     def _enrich_dependencies(self, versions: list[dict[str, Any]], source: str) -> None:
         ids: set[str] = set()
         for v in versions:

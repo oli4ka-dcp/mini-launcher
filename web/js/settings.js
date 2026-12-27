@@ -1,15 +1,6 @@
 /* Мини-Лаунчер — настройки, Java, профиль, лог игры */
 'use strict';
 
-function updateCfModeBadge() {
-  const el = $('cfMode');
-  if (!el) return;
-  const key = (S.settings.cf_api_key || '').trim();
-  el.textContent = key ? 'свой ключ' : 'публичный прокси';
-  el.className = `badge ${key ? 'accent' : 'amber'}`;
-  el.title = key ? 'Запросы идут на api.curseforge.com с вашим ключом' : 'Запросы идут через публичный API-прокси без ключа';
-}
-
 function stopMsPolling() {
   if (S.msPollTimer) clearTimeout(S.msPollTimer);
   S.msPollTimer = null;
@@ -158,16 +149,10 @@ function renderSettings() {
   $('setMinimizeOnLaunch').checked = !!S.settings.minimize_on_launch || S.settings.keep_launcher_open === false;
   const notif = $('setNotifications');
   if (notif) notif.checked = S.settings.notifications_enabled !== false;
-  $('setCfKey').value = S.settings.cf_api_key || '';
-  $('setCfProxy').value = S.settings.cf_proxy_url || '';
   const js = $('javaStatus');
   js.textContent = S.settings.java_path ? `Своя Java: ${S.settings.java_path} — нажмите «Проверить»` : 'Авто — подбираем совместимую версию для каждого инстанса';
   js.className = 'inline-status';
-  const cf = $('cfStatus');
-  cf.textContent = '';
-  cf.className = 'inline-status';
   renderJavaList();
-  updateCfModeBadge();
   applyTheme(S.settings.theme || 'cream');
   renderMsAuth();
   if (S.auth && S.auth.pending && !S.msLoginActive) startMsPolling(2000);
@@ -465,33 +450,6 @@ function bindSettingsEvents() {
     } finally { btn.disabled = false; }
   });
 
-  $('btnTestCf').addEventListener('click', async () => {
-    const btn = $('btnTestCf');
-    const st = $('cfStatus');
-    btn.disabled = true;
-    st.textContent = 'Проверяем сохранённые настройки…';
-    st.className = 'inline-status';
-    try {
-      const saved = await callApi('save_settings', { cf_api_key: $('setCfKey').value.trim(), cf_proxy_url: $('setCfProxy').value.trim() });
-      S.settings = saved.settings;
-      $('setCfKey').value = S.settings.cf_api_key || '';
-      $('setCfProxy').value = S.settings.cf_proxy_url || '';
-      S.catalogInfo = Object.assign({}, S.catalogInfo, { using_proxy: !(S.settings.cf_api_key || ''), proxy_url: S.settings.cf_proxy_url || '' });
-      updateCfModeBadge();
-      const res = await rawApi('test_curseforge');
-      if (res && res.ok) {
-        st.textContent = `${res.message} · ${res.latency_ms} мс`;
-        st.className = 'inline-status ok';
-      } else {
-        st.textContent = (res && (res.error || res.message)) || 'CurseForge не ответил';
-        st.className = 'inline-status err';
-      }
-    } catch (e) {
-      st.textContent = e.message || String(e);
-      st.className = 'inline-status err';
-    } finally { btn.disabled = false; }
-  });
-
   $('btnSaveSettings').addEventListener('click', async () => {
     const btn = $('btnSaveSettings');
     const nick = $('setNickname').value.trim();
@@ -504,8 +462,6 @@ function bindSettingsEvents() {
       minimize_on_launch: $('setMinimizeOnLaunch').checked,
       notifications_enabled: $('setNotifications') ? $('setNotifications').checked : true,
       theme: normalizeTheme(S.theme || S.settings.theme || 'cream'),
-      cf_api_key: $('setCfKey').value.trim(),
-      cf_proxy_url: $('setCfProxy').value.trim(),
       update_url: $('setUpdateUrl') ? $('setUpdateUrl').value.trim() : '',
     };
     btn.disabled = true;
@@ -515,14 +471,10 @@ function bindSettingsEvents() {
       const res = await callApi('save_settings', payload);
       S.settings = res.settings;
       applyTheme(S.settings.theme || normalizeTheme(S.theme || 'cream'));
-      S.catalogInfo = Object.assign({}, S.catalogInfo, { using_proxy: !(S.settings.cf_api_key || ''), proxy_url: S.settings.cf_proxy_url || '' });
       $('setMinimizeOnLaunch').checked = !!S.settings.minimize_on_launch;
       if ($('setNotifications')) $('setNotifications').checked = S.settings.notifications_enabled !== false;
       $('setJavaPath').value = S.settings.java_path || '';
-      $('setCfKey').value = S.settings.cf_api_key || '';
-      $('setCfProxy').value = S.settings.cf_proxy_url || '';
       if ($('setUpdateUrl')) $('setUpdateUrl').value = S.settings.update_url || '';
-      updateCfModeBadge();
       if (typeof renderUpdatePanel === 'function') renderUpdatePanel();
       renderSidebar();
       if (S.page === 'home') updateHomeRuntime();

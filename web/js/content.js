@@ -1,12 +1,27 @@
 /* Мини-Лаунчер — содержимое инстанса: моды, ресурспаки, шейдеры */
 'use strict';
 
+const CONTENT_CATEGORY_LABELS = {
+  optimization: 'Оптимизация', utility: 'Утилиты', library: 'Библиотеки', 'api-and-library': 'API и библиотеки',
+  adventure: 'Приключения', decoration: 'Декор', worldgen: 'Генерация мира', equipment: 'Снаряжение',
+  food: 'Еда', magic: 'Магия', technology: 'Технологии', storage: 'Хранилище', management: 'Управление',
+  tweaks: 'Твики', 'vanilla-like': 'Vanilla-like', realistic: 'Реалистичные', simplistic: 'Простые',
+  themed: 'Тематические', shaders: 'Шейдеры', 'data-packs': 'Датапаки', 'mod-support': 'Поддержка модов',
+  'gui-replacement': 'Интерфейс', 'game-mechanics': 'Механики', 'mobs': 'Мобы', 'environment': 'Окружение',
+};
+function contentCategoryLabel(cat) {
+  const raw = String(cat || '').trim();
+  if (!raw) return 'Без категории';
+  return CONTENT_CATEGORY_LABELS[raw.toLowerCase()] || raw.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+}
+
 function contentRowHtml(item, kind) {
   const badges = [];
   if (item.registered) badges.push(`<span class="badge ${item.source === 'modrinth' ? 'accent' : item.source === 'curseforge' ? 'amber' : ''}">${esc(sourceLabel(item.source))}</span>`);
   else badges.push('<span class="badge line">нет в Modrinth</span>');
   if (item.auto) badges.push('<span class="badge purple">зависимость</span>');
   if (!item.enabled) badges.push('<span class="badge line">выключен</span>');
+  if (Array.isArray(item.categories) && item.categories.length) badges.push(`<span class="badge line">${esc(contentCategoryLabel(item.categories[0]))}</span>`);
   const version = item.version_number ? ` · ${esc(item.version_number)}` : '';
   const usefulTitle = item.version_name || item.title || item.filename;
   return `<div class="content-row ${item.enabled ? '' : 'disabled'}" data-kind="${esc(kind)}" data-filename="${esc(item.filename)}" data-title="${esc(item.title)}">

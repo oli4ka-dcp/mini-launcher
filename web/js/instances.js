@@ -46,6 +46,44 @@ function instCardHtml(inst) {
   </article>`;
 }
 
+function ivCategoryFilter(items) {
+  const cats = Array.from(new Set(items.flatMap((it) => Array.isArray(it.categories) ? it.categories : []))).sort((a, b) => contentCategoryLabel(a).localeCompare(contentCategoryLabel(b), 'ru'));
+  let current = S.content.category || 'all';
+  if (current !== 'all' && current !== '__none__' && !cats.includes(current)) { current = 'all'; S.content.category = 'all'; }
+  return { cats, current };
+}
+function ivVisibleItems(items) {
+  const { current } = ivCategoryFilter(items);
+  let out = items.slice();
+  if (current === '__none__') out = out.filter((it) => !(Array.isArray(it.categories) && it.categories.length));
+  else if (current !== 'all') out = out.filter((it) => Array.isArray(it.categories) && it.categories.includes(current));
+  const sort = S.content.sort || 'name';
+  const catOf = (it) => (Array.isArray(it.categories) && it.categories.length) ? contentCategoryLabel(it.categories[0]) : 'Без категории';
+  out.sort((a, b) => {
+    if (sort === 'category') { const d = catOf(a).localeCompare(catOf(b), 'ru'); if (d) return d; }
+    else if (sort === 'size') { const d = Number(b.size || 0) - Number(a.size || 0); if (d) return d; }
+    else if (sort === 'installed') { const d = Number(b.installed_at || 0) - Number(a.installed_at || 0); if (d) return d; }
+    else if (sort === 'enabled') { if (!!a.enabled !== !!b.enabled) return a.enabled ? -1 : 1; }
+    return String(a.title || a.filename || '').localeCompare(String(b.title || b.filename || ''), 'ru');
+  });
+  return out;
+}
+function ivFilterControlsHtml(items) {
+  const { cats, current } = ivCategoryFilter(items);
+  const sort = S.content.sort || 'name';
+  const catOpts = [
+    `<option value="all"${current === 'all' ? ' selected' : ''}>Все категории</option>`,
+    ...cats.map((c) => `<option value="${esc(c)}"${current === c ? ' selected' : ''}>${esc(contentCategoryLabel(c))}</option>`),
+    `<option value="__none__"${current === '__none__' ? ' selected' : ''}>Без категории</option>`,
+  ].join('');
+  const sortOpts = [['name', 'По имени'], ['category', 'По категории'], ['size', 'По размеру'], ['installed', 'Сначала новые'], ['enabled', 'Сначала включённые']]
+    .map(([v, l]) => `<option value="${v}"${sort === v ? ' selected' : ''}>${l}</option>`).join('');
+  return `<div class="inst-content-controls">
+    <label class="inst-control"><span>Категория</span><select id="instCategoryFilter" class="select">${catOpts}</select></label>
+    <label class="inst-control"><span>Сортировка</span><select id="instSort" class="select">${sortOpts}</select></label>
+  </div>`;
+}
+
 function renderInstanceView() {
   const v = S.instanceView;
   if (!v) return '';
@@ -57,6 +95,9 @@ function renderInstanceView() {
   const running = !!S.running[inst.id];
   const launching = S.launching.has(inst.id);
   const tab = ['mods', 'resourcepacks', 'shaderpacks'].includes(v.tab) ? v.tab : 'mods';
+  const rawItems = (data && data.groups && data.groups[tab]) || [];
+  const visibleItems = ivVisibleItems(rawItems);
+  const filtersBar = (data && rawItems.length) ? ivFilterControlsHtml(rawItems) : '';
 
   let playBtn;
   if (running) playBtn = `<button type="button" class="btn btn-stop" data-iv-action="stop">${icon('stop')}<span>Остановить</span></button>`;
@@ -84,6 +125,7 @@ function renderInstanceView() {
         <button type="button" class="btn btn-ghost btn-sm icon-btn" data-iv-action="edit" title="Изменить настройки инстанса">${icon('edit')}</button>
         <button type="button" class="btn btn-ghost btn-sm icon-btn" data-iv-action="log" title="Лог игры">${icon('terminal')}</button>
         <button type="button" class="btn btn-secondary btn-sm" data-iv-action="updates" title="Проверить обновление модов и обязательные зависимости">${icon('refresh')}<span>Проверить обновления</span></button>
+        <button type="button" class="btn btn-secondary btn-sm" data-iv-action="deps" title="Проверить обязательные зависимости установленных модов">${icon('check')}<span>Проверить зависимости</span></button>
         <button type="button" class="btn btn-secondary btn-sm" data-iv-action="folder" data-kind="${tab}">${icon('folder-open')}<span>Открыть папку</span></button>
         <button type="button" class="btn btn-primary btn-sm" data-iv-action="catalog" data-kind="${tab}">${icon('catalog')}<span>Каталог</span></button>
       </div>
@@ -122,8 +164,10 @@ function renderInstanceView() {
             : 'Установите шейдер из каталога — для Fabric/NeoForge Iris и Sodium подтянутся автоматически.';
       }
       body = `<div class="inst-view-empty"><b>${esc(title)}</b><span>${esc(desc)}</span><div class="empty-actions"><button type="button" class="btn btn-primary btn-sm" data-iv-action="catalog" data-kind="${tab}">${icon('catalog')}Открыть каталог</button><button type="button" class="btn btn-secondary btn-sm" data-iv-action="folder" data-kind="${tab}">${icon('folder-open')}Открыть папку</button></div></div>`;
+    } else if (!visibleItems.length) {
+      body = `<div class="inst-view-empty"><b>В этой категории пока пусто</b><span>Выберите другую категорию или сбросьте фильтр.</span><div class="empty-actions"><button type="button" class="btn btn-secondary btn-sm" data-iv-action="clear-category">${icon('refresh')}Сбросить фильтр</button></div></div>`;
     } else {
-      body = `<div class="content-list inst-view-list">${items.map((it) => contentRowHtml(it, tab)).join('')}</div>`;
+      body = `<div class="content-list inst-view-list">${visibleItems.map((it) => contentRowHtml(it, tab)).join('')}</div>`;
     }
   }
 
@@ -146,6 +190,7 @@ function renderInstanceView() {
       <div class="hero-cta">${playBtn}</div>
     </div>
     ${tabsBar}
+    ${filtersBar}
     <div class="context-line" title="${esc(context)}">${esc(context)}</div>
     ${notice}
     ${body}`;
@@ -208,6 +253,7 @@ async function loadInstanceView(force = false, tab = null) {
 function updatesModalHtml() {
   const u = S.updates;
   if (!u) return '';
+  const depsOnly = u.mode === 'dependencies';
   const report = u.report;
   let body = '';
   let foot = '';
@@ -216,7 +262,7 @@ function updatesModalHtml() {
     body = `<div class="upd-loading">
       <span class="spinner" style="width:18px;height:18px;border-width:2px"></span>
       <div style="flex:1;min-width:0">
-        <b id="updLoadingMsg">${esc(u.message || 'Проверяем обновления и зависимости…')}</b>
+        <b id="updLoadingMsg">${esc(u.message || (depsOnly ? 'Проверяем зависимости…' : 'Проверяем обновления и зависимости…'))}</b>
         <div class="progress ${pct == null ? 'indeterminate' : ''}" style="margin-top:8px"><div id="updLoadingBar" style="width:${pct == null ? 35 : pct}%"></div></div>
       </div>
     </div>`;
@@ -227,13 +273,13 @@ function updatesModalHtml() {
   } else if (report) {
     const updates = report.updates || [];
     const deps = report.missing_dependencies || [];
-    const total = updates.length + deps.length;
+    const total = depsOnly ? deps.length : updates.length + deps.length;
     const selected = u.selectedUpdates.size + u.selectedDeps.size;
     let sections = '';
     if (total === 0) {
-      sections += `<div class="notice ok" style="margin-top:0">${icon('check')}<div style="flex:1">Все моды актуальны, обязательные зависимости на месте.</div></div>`;
+      sections += `<div class="notice ok" style="margin-top:0">${icon('check')}<div style="flex:1">${depsOnly ? 'Обязательные зависимости на месте.' : 'Все моды актуальны, обязательные зависимости на месте.'}</div></div>`;
     }
-    if (updates.length) {
+    if (!depsOnly && updates.length) {
       const rows = updates.map((x) => {
         const pid = String(x.project_id);
         const checked = u.selectedUpdates.has(pid) ? 'checked' : '';
@@ -266,7 +312,9 @@ function updatesModalHtml() {
     }
     const warnings = (report.warnings || []).map((w) => `<div>${esc(w)}</div>`).join('');
     const warnBlock = warnings ? `<div class="notice warn" style="margin-top:8px;margin-bottom:0">${icon('warning')}<div style="flex:1">${warnings}</div></div>` : '';
-    const sum = `<div class="upd-summary">
+    const sum = depsOnly
+      ? `<div class="upd-summary"><div><b>${Number(report.checked) || 0}</b><span>проверено модов</span></div><div><b>${deps.length}</b><span>зависимостей</span></div></div>`
+      : `<div class="upd-summary">
       <div><b>${Number(report.checked) || 0}</b><span>проверено модов</span></div>
       <div><b>${updates.length}</b><span>обновлений</span></div>
       <div><b>${deps.length}</b><span>зависимостей</span></div>
@@ -276,9 +324,9 @@ function updatesModalHtml() {
       <button type="button" class="btn btn-secondary" data-upd-action="retry">${icon('refresh')}Проверить снова</button>
       <button type="button" class="btn btn-primary" id="updInstall" data-upd-action="install" ${selected ? '' : 'disabled'}>${icon('download')}<span id="updInstallLabel">${selected ? `Установить выбранное (${selected})` : 'Установить выбранное'}</span></button>`;
   }
-  return `<div class="overlay" data-overlay="1"><div class="modal modal-wide modal-updates" role="dialog" aria-modal="true" aria-label="Обновления и зависимости">
+  return `<div class="overlay" data-overlay="1"><div class="modal modal-wide modal-updates" role="dialog" aria-modal="true" aria-label="${depsOnly ? 'Проверка зависимостей' : 'Обновления и зависимости'}">
     <div class="modal-head">
-      <div><h3>Обновления и зависимости</h3><p>${esc(u.instanceName || '')} · ${esc(u.mcVersion || '')} · ${esc(loaderName(u.loader || 'vanilla'))}</p></div>
+      <div><h3>${depsOnly ? 'Проверка зависимостей' : 'Обновления и зависимости'}</h3><p>${esc(u.instanceName || '')} · ${esc(u.mcVersion || '')} · ${esc(loaderName(u.loader || 'vanilla'))}</p></div>
       <button type="button" class="modal-close" data-close-modal title="Закрыть">${icon('close')}</button>
     </div>
     <div class="modal-body">${body}</div>
@@ -347,7 +395,7 @@ async function startUpdatesCheck() {
         cur.report = t.result || null;
         const ups = (cur.report && cur.report.updates) || [];
         const deps = (cur.report && cur.report.missing_dependencies) || [];
-        cur.selectedUpdates = new Set(ups.map((x) => String(x.project_id)));
+        cur.selectedUpdates = cur.mode === 'dependencies' ? new Set() : new Set(ups.map((x) => String(x.project_id)));
         cur.selectedDeps = new Set(deps.map((x) => `${x.project_id}|${x.state || 'missing'}`));
         renderUpdatesModal();
       },
@@ -378,9 +426,10 @@ async function startUpdatesCheck() {
   }
 }
 
-function openUpdatesModal(inst) {
+function openUpdatesModal(inst, mode = 'updates') {
   if (!inst) return;
   S.updates = {
+    mode,
     instanceId: inst.id,
     instanceName: inst.name,
     mcVersion: inst.mc_version || '',
@@ -935,6 +984,11 @@ function bindInstancesEvents() {
         openLogModal();
       } else if (action === 'updates') {
         openUpdatesModal(inst);
+      } else if (action === 'deps') {
+        openUpdatesModal(inst, 'dependencies');
+      } else if (action === 'clear-category') {
+        S.content.category = 'all';
+        renderInstances();
       } else if (action === 'recognize') {
         loadInstanceView(true, tab);
       } else if (action === 'folder') {
@@ -965,6 +1019,8 @@ function bindInstancesEvents() {
   });
 
   view.addEventListener('change', (e) => {
+    if (e.target.id === 'instCategoryFilter') { S.content.category = e.target.value || 'all'; renderInstances(); return; }
+    if (e.target.id === 'instSort') { S.content.sort = e.target.value || 'name'; renderInstances(); return; }
     const input = e.target.closest('.inst-view-list input[data-c-action="toggle"]');
     if (!input) return;
     const row = input.closest('.content-row');

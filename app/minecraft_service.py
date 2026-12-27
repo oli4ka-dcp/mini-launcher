@@ -707,9 +707,38 @@ class MinecraftService:
                     "auto": bool((reg or {}).get("auto")),
                     "installed_at": (reg or {}).get("installed_at") or 0,
                     "url": (reg or {}).get("url") or "",
+                    "categories": list((reg or {}).get("categories") or []),
                 }
                 groups[folder_name].append(item)
             groups[folder_name].sort(key=lambda x: (not x["enabled"], x["title"].lower()))
+        missing_pids = {
+            str(it.get("project_id"))
+            for arr in groups.values()
+            for it in arr
+            if it.get("registered") and it.get("source") == "modrinth" and it.get("project_id") and not it.get("categories")
+        }
+        if missing_pids:
+            try:
+                cats_map = self.catalog.mr_project_categories(sorted(missing_pids))
+            except Exception:
+                cats_map = {}
+            if cats_map:
+                changed = False
+                for arr in groups.values():
+                    for it in arr:
+                        pid = str(it.get("project_id") or "")
+                        cats = cats_map.get(pid)
+                        if cats and not it.get("categories"):
+                            it["categories"] = cats
+                            reg_item = items_by_key.get(it.get("key"))
+                            if isinstance(reg_item, dict):
+                                reg_item["categories"] = cats
+                                changed = True
+                if changed:
+                    try:
+                        self.store.save_registry(instance_id, registry)
+                    except Exception:
+                        pass
         counts = {k: len(v) for k, v in groups.items()}
         manual_count = sum(1 for arr in groups.values() for x in arr if x["source"] == "manual" or not x["registered"])
         detectable_count = sum(1 for arr in groups.values() for x in arr if not x["is_dir"] and (x["source"] == "manual" or not x["registered"]))
@@ -1431,6 +1460,7 @@ class MinecraftService:
             "version_name": version.get("name") or "",
             "installed_at": now_ts(),
             "auto": bool(auto),
+            "categories": [str(c) for c in (meta.get("categories") or [])][:10],
         }
         self.store.save_registry(instance_id, registry)
 

@@ -1,2 +1,2 @@
-3075c854aae6ada22768a5506cef6abbe700c985be816a778eaef50a00c3400f  MiniLauncher-3.13.14-win64.zip
-3409bbdda70cd339f270fe584d9e369ed78b03ff51af3bc51cd1822ca7ebfd32  MiniLauncher-Setup-3.13.14.exe
+29be0e66e118e033f7be7934021c2442b380ec74b8a8de197200b5f14930a83e  MiniLauncher-Setup.exe
+891d221d6910fa95860cd7772068a465996a3c9bfdfa15ffb0ca30bbd85c8d6b  MiniLauncher.exe
