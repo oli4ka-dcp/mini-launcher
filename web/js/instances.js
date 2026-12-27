@@ -127,14 +127,14 @@ function renderInstanceView() {
 
   const tabsBar = `<div class="inst-view-tabs">
       <div class="chips">${tabs}</div>
-      <div class="toolbar-actions">
+      <button type="button" class="btn btn-primary btn-sm inst-catalog-btn" data-iv-action="catalog" data-kind="${tab}">${icon('catalog')}<span>Каталог</span></button>
+      <div class="toolbar-actions inst-view-actions">
         <button type="button" class="btn btn-ghost btn-sm icon-btn" data-iv-action="refresh" title="Обновить список">${icon('refresh')}</button>
         <button type="button" class="btn btn-ghost btn-sm icon-btn" data-iv-action="edit" title="Изменить настройки инстанса">${icon('edit')}</button>
         <button type="button" class="btn btn-ghost btn-sm icon-btn" data-iv-action="log" title="Лог игры">${icon('terminal')}</button>
         <button type="button" class="btn btn-secondary btn-sm" data-iv-action="updates" title="Проверить обновление модов и обязательные зависимости">${icon('refresh')}<span>Проверить обновления</span></button>
         <button type="button" class="btn btn-secondary btn-sm" data-iv-action="deps" title="Проверить обязательные зависимости установленных модов">${icon('check')}<span>Проверить зависимости</span></button>
         <button type="button" class="btn btn-secondary btn-sm" data-iv-action="folder" data-kind="${tab}">${icon('folder-open')}<span>Открыть папку</span></button>
-        <button type="button" class="btn btn-primary btn-sm" data-iv-action="catalog" data-kind="${tab}">${icon('catalog')}<span>Каталог</span></button>
       </div>
     </div>`;
 
