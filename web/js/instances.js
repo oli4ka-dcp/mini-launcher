@@ -58,29 +58,36 @@ function ivVisibleItems(items) {
   if (current === '__none__') out = out.filter((it) => !(Array.isArray(it.categories) && it.categories.length));
   else if (current !== 'all') out = out.filter((it) => Array.isArray(it.categories) && it.categories.includes(current));
   const sort = S.content.sort || 'name';
+  const dir = S.content.sortDir === 'desc' ? -1 : 1;
   const catOf = (it) => (Array.isArray(it.categories) && it.categories.length) ? contentCategoryLabel(it.categories[0]) : 'Без категории';
+  const nameOf = (it) => String(it.title || it.filename || '');
   out.sort((a, b) => {
-    if (sort === 'category') { const d = catOf(a).localeCompare(catOf(b), 'ru'); if (d) return d; }
-    else if (sort === 'size') { const d = Number(b.size || 0) - Number(a.size || 0); if (d) return d; }
-    else if (sort === 'installed') { const d = Number(b.installed_at || 0) - Number(a.installed_at || 0); if (d) return d; }
-    else if (sort === 'enabled') { if (!!a.enabled !== !!b.enabled) return a.enabled ? -1 : 1; }
-    return String(a.title || a.filename || '').localeCompare(String(b.title || b.filename || ''), 'ru');
+    const nameCmp = nameOf(a).localeCompare(nameOf(b), 'ru');
+    let cmp;
+    if (sort === 'category') cmp = catOf(a).localeCompare(catOf(b), 'ru') || nameCmp;
+    else if (sort === 'size') cmp = (Number(a.size || 0) - Number(b.size || 0)) || nameCmp;
+    else if (sort === 'installed') cmp = (Number(a.installed_at || 0) - Number(b.installed_at || 0)) || nameCmp;
+    else if (sort === 'enabled') cmp = (!!a.enabled === !!b.enabled ? 0 : (a.enabled ? -1 : 1)) || nameCmp;
+    else cmp = nameCmp;
+    return cmp * dir;
   });
   return out;
 }
 function ivFilterControlsHtml(items) {
   const { cats, current } = ivCategoryFilter(items);
   const sort = S.content.sort || 'name';
+  const dir = S.content.sortDir === 'desc' ? 'desc' : 'asc';
   const catOpts = [
     `<option value="all"${current === 'all' ? ' selected' : ''}>Все категории</option>`,
     ...cats.map((c) => `<option value="${esc(c)}"${current === c ? ' selected' : ''}>${esc(contentCategoryLabel(c))}</option>`),
     `<option value="__none__"${current === '__none__' ? ' selected' : ''}>Без категории</option>`,
   ].join('');
-  const sortOpts = [['name', 'По имени'], ['category', 'По категории'], ['size', 'По размеру'], ['installed', 'Сначала новые'], ['enabled', 'Сначала включённые']]
+  const sortOpts = [['name', 'По имени'], ['category', 'По категории'], ['size', 'По размеру'], ['installed', 'По дате установки'], ['enabled', 'По включённости']]
     .map(([v, l]) => `<option value="${v}"${sort === v ? ' selected' : ''}>${l}</option>`).join('');
   return `<div class="inst-content-controls">
     <label class="inst-control"><span>Категория</span><select id="instCategoryFilter" class="select">${catOpts}</select></label>
     <label class="inst-control"><span>Сортировка</span><select id="instSort" class="select">${sortOpts}</select></label>
+    <button type="button" class="btn btn-secondary btn-sm inst-sort-dir" id="instSortDir" data-iv-action="sort-dir" title="Изменить направление сортировки" aria-label="Изменить направление сортировки">${dir === 'asc' ? '↑' : '↓'}<span>${dir === 'asc' ? 'По возрастанию' : 'По убыванию'}</span></button>
   </div>`;
 }
 
@@ -973,6 +980,11 @@ function bindInstancesEvents() {
     if (act) {
       const action = act.dataset.ivAction;
       const tab = act.dataset.kind || v.tab || 'mods';
+      if (action === 'sort-dir') {
+        S.content.sortDir = S.content.sortDir === 'desc' ? 'asc' : 'desc';
+        renderInstances();
+        return;
+      }
       if (action === 'back') {
         S.instanceView = null;
         renderInstances();
