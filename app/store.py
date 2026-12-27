@@ -23,6 +23,17 @@ _COPY_HANDLED_DIRS = {"mods", "coremods", "resourcepacks", "texturepacks", "shad
 _COPY_EXCLUDED_DIRS = {"versions", "libraries", "assets", "runtime", "logs", "crash-reports", "cache", ".cache", ".fabric", "debug", ".mixin.out", ".replay_cache", ".physics_mod_cache", "downloads", "backups", "replay_recordings", "replay_videos"}
 
 
+def _clean_avatar(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if len(text) > 400_000:
+        raise ValueError("Аватарка слишком большая")
+    if not re.match(r"^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$", text):
+        raise ValueError("Некорректный формат аватарки")
+    return text
+
+
 def _sanitize_instance_folder(raw: str) -> str:
     text = "".join(" " if (ord(ch) < 32 or ch in '<>:"/\\|?*') else ch for ch in str(raw or ""))
     text = re.sub(r"\s+", " ", text).strip(" .")
@@ -56,6 +67,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "auth_mode": "offline",
     "ms_client_id": "",
     "theme": "cream",
+    "instances_view": "cards",
     "cf_api_key": "",
     "cf_proxy_url": "https://api.curse.tools/v1/cf",
     "update_url": "https://oli4ka-dcp.github.io/mini-launcher/updates/latest.json",
@@ -121,6 +133,7 @@ def _new_instance_record(data: dict[str, Any], settings: dict[str, Any]) -> dict
         "server_port": str(data.get("server_port") or "").strip()[:8],
         "profile_nickname": str(data.get("profile_nickname") or "").strip()[:16],
         "accent": accent,
+        "avatar": _clean_avatar(data.get("avatar") or ""),
         "installed": False,
         "version_id": "",
         "created_at": ts,
@@ -182,6 +195,8 @@ class Store:
             merged["ms_client_id"] = str(merged.get("ms_client_id") or "").strip()[:120]
             theme = str(merged.get("theme") or "cream").strip().lower()
             merged["theme"] = theme if theme in THEMES else "cream"
+            instances_view = str(merged.get("instances_view") or "cards").strip().lower()
+            merged["instances_view"] = instances_view if instances_view in ("cards", "compact", "list") else "cards"
             merged["java_path"] = str(merged.get("java_path") or "").strip()
             merged["cf_api_key"] = str(merged.get("cf_api_key") or "").strip()
             merged["active_instance"] = str(merged.get("active_instance") or "").strip()
@@ -221,6 +236,10 @@ class Store:
                 theme = str(patch.get("theme") or "cream").strip().lower()
                 if theme in THEMES:
                     current["theme"] = theme
+            if "instances_view" in patch:
+                view = str(patch.get("instances_view") or "cards").strip().lower()
+                if view in ("cards", "compact", "list"):
+                    current["instances_view"] = view
             if "cf_api_key" in patch:
                 current["cf_api_key"] = str(patch.get("cf_api_key") or "").strip()
             if "cf_proxy_url" in patch:
@@ -361,6 +380,7 @@ class Store:
         data.setdefault("server_host", "")
         data.setdefault("server_port", "")
         data.setdefault("accent", ACCENTS[0])
+        data.setdefault("avatar", "")
         data.setdefault("java_path", "")
         data.setdefault("memory_mb", 2048)
         data.setdefault("mc_version", "1.21.1")
@@ -444,6 +464,8 @@ class Store:
                 inst["profile_nickname"] = nick
             if "accent" in patch and patch["accent"] in ACCENTS:
                 inst["accent"] = patch["accent"]
+            if "avatar" in patch:
+                inst["avatar"] = _clean_avatar(patch.get("avatar") or "")
             if changed_game:
                 inst["installed"] = False
                 inst["version_id"] = ""
@@ -495,7 +517,7 @@ class Store:
         if opts["settings"]:
             for key in (
                 "memory_mb", "java_path", "resolution_enabled", "resolution_width", "resolution_height",
-                "fullscreen", "jvm_args", "game_args", "server_host", "server_port", "profile_nickname", "accent",
+                "fullscreen", "jvm_args", "game_args", "server_host", "server_port", "profile_nickname", "accent", "avatar",
             ):
                 if key in src:
                     payload[key] = src.get(key)

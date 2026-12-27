@@ -1,5 +1,5 @@
 window.MINI_LAUNCHER_CONFIG = {
-  version: "3.13.19",
+  version: "3.13.20",
   // Основная ссылка — установщик; портативный EXE остаётся отдельной ссылкой.
   downloadUrl: "downloads/MiniLauncher-Setup.exe",
   portableUrl: "downloads/MiniLauncher.exe",

@@ -21,6 +21,11 @@ function renderHome() {
   const nick = profileName(inst);
 
   $('hero').style.setProperty('--hero-accent', ac);
+  const heroThumb = $('heroThumb');
+  if (heroThumb) {
+    heroThumb.classList.toggle('has-avatar', !!inst.avatar);
+    heroThumb.innerHTML = inst.avatar ? `<img class="inst-avatar" src="${esc(inst.avatar)}" alt="">` : '<img src="assets/block.png" alt="">';
+  }
   $('heroName').textContent = inst.name;
   $('heroBadges').innerHTML = [
     `<span class="badge accent">Minecraft ${esc(inst.mc_version)}</span>`,

@@ -14,7 +14,7 @@ function instCardHtml(inst) {
   else btn = `<button type="button" class="btn btn-primary" data-action="play">${icon('play')}<span>${inst.installed ? 'Играть' : 'Скачать'}</span></button>`;
   return `<article class="inst-card ${active ? 'active' : ''}" data-inst="${esc(inst.id)}" style="--inst-accent:${esc(ac)}" tabindex="0">
     <div class="inst-top">
-      <div class="inst-ic">${icon('cube')}</div>
+      <div class="inst-ic ${inst.avatar ? 'has-avatar' : ''}">${instanceAvatarHtml(inst)}</div>
       <div class="inst-name">
         <h3 title="${esc(inst.name)}">${esc(inst.name)}</h3>
         <div class="badges">
@@ -188,7 +188,7 @@ function renderInstanceView() {
       <span class="context-line" style="margin:0">Инстанс · ${esc(inst.mc_version)} · ${esc(loaderName(inst.loader))}</span>
     </div>
     <div class="inst-strip inst-view-strip">
-      <div class="inst-thumb"><img src="assets/block.png" alt=""></div>
+      <div class="inst-thumb ${inst.avatar ? 'has-avatar' : ''}">${inst.avatar ? `<img class="inst-avatar" src="${esc(inst.avatar)}" alt="">` : '<img src="assets/block.png" alt="">'}</div>
       <div class="inst-main">
         <div class="inst-title-line"><h2>${esc(inst.name)}</h2><div class="hero-badges">${badges}</div></div>
         <p class="hero-desc">${esc(inst.game_dir || '')}</p>
@@ -523,6 +523,12 @@ function renderInstances() {
   const listBar = $('instancesListBar');
   const view = $('instancesView');
   if (!grid || !empty) return;
+  const viewMode = ['cards', 'compact', 'list'].includes(S.settings.instances_view) ? S.settings.instances_view : 'cards';
+  grid.dataset.view = viewMode;
+  document.querySelectorAll('#instancesViewSwitch [data-inst-view]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.instView === viewMode);
+    btn.setAttribute('aria-pressed', btn.dataset.instView === viewMode ? 'true' : 'false');
+  });
 
   if (!S.instances.length) {
     S.instanceView = null;
@@ -702,6 +708,7 @@ async function openInstanceModal(inst = null) {
     java_path: '', server_host: '', server_port: '', jvm_args: '', game_args: '',
   };
   const memMax = Math.max(maxMem, Math.ceil(Number(def.memory_mb || 2048) / 256) * 256);
+  let avatarData = def.avatar || '';
   const initialMc = def.mc_version || defaultMc;
   const initialLoader = def.loader || 'vanilla';
   const initialLv = def.loader_version || '';
@@ -756,6 +763,18 @@ async function openInstanceModal(inst = null) {
       ${presets}
       <div class="form-grid">
         <div class="field full"><label for="imName">Название инстанса</label><input type="text" id="imName" class="input" maxlength="48" placeholder="Например, «Fabric 1.21.1 — моды»" value="${esc(def.name || '')}" autocomplete="off"></div>
+        <div class="field full">
+          <label>Аватарка инстанса</label>
+          <div class="im-avatar-row">
+            <div class="im-avatar-preview" id="imAvatarPreview">${avatarData ? `<img src="${esc(avatarData)}" alt="">` : icon('cube')}</div>
+            <div class="im-avatar-actions">
+              <input type="file" id="imAvatarFile" accept="image/png,image/jpeg,image/webp" class="hidden">
+              <button type="button" class="btn btn-secondary btn-sm" id="imAvatarPick">${icon('folder-open')}<span>${avatarData ? 'Заменить' : 'Выбрать картинку'}</span></button>
+              <button type="button" class="btn btn-ghost btn-sm${avatarData ? '' : ' hidden'}" id="imAvatarClear">Убрать</button>
+              <small>PNG, JPG или WebP — картинка обрежется до квадрата 128×128.</small>
+            </div>
+          </div>
+        </div>
         <div class="field"><label for="imVersion">Версия Minecraft</label><select id="imVersion" class="select">${versionOptions}</select></div>
         <div class="field" id="imLoaderRow"><label for="imLoaderVersion">Версия загрузчика</label><select id="imLoaderVersion" class="select" disabled><option value="">Загрузка…</option></select><small id="imLoaderNote" class="form-hint">—</small></div>
         <div class="field full"><label>Загрузчик</label><div class="loader-chips" id="imLoaders">${loaderChips}</div></div>
@@ -859,6 +878,43 @@ async function openInstanceModal(inst = null) {
   });
   $('imMemory').addEventListener('input', (e) => { $('imMemoryVal').textContent = `${e.target.value} МБ`; });
 
+  const renderAvatarPreview = () => {
+    const preview = $('imAvatarPreview');
+    if (preview) preview.innerHTML = avatarData ? `<img src="${esc(avatarData)}" alt="">` : icon('cube');
+    const pick = $('imAvatarPick');
+    if (pick) { const span = pick.querySelector('span'); if (span) span.textContent = avatarData ? 'Заменить' : 'Выбрать картинку'; }
+    const clear = $('imAvatarClear');
+    if (clear) clear.classList.toggle('hidden', !avatarData);
+  };
+  $('imAvatarPick').addEventListener('click', () => $('imAvatarFile').click());
+  $('imAvatarClear').addEventListener('click', () => { avatarData = ''; renderAvatarPreview(); });
+  $('imAvatarFile').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type || !file.type.startsWith('image/')) { toast('Выберите файл изображения', 'warn', 3200); return; }
+    if (file.size > 8 * 1024 * 1024) { toast('Файл аватарки слишком большой (макс. 8 МБ)', 'warn', 3600); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 128;
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        avatarData = canvas.toDataURL('image/png');
+        renderAvatarPreview();
+      };
+      img.onerror = () => toast('Не удалось прочитать картинку', 'error', 3600);
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = () => toast('Не удалось прочитать файл', 'error', 3600);
+    reader.readAsDataURL(file);
+  });
+
   if (editing) {
     const accentsEl = $('imAccents');
     if (accentsEl) accentsEl.addEventListener('click', (e) => {
@@ -909,6 +965,7 @@ async function openInstanceModal(inst = null) {
       const activeSwatch = $('imAccents') ? $('imAccents').querySelector('.swatch.active') : null;
       Object.assign(payload, {
         accent: activeSwatch ? activeSwatch.dataset.color : (def.accent || '#9be564'),
+        avatar: avatarData || '',
         profile_nickname: nick,
         resolution_enabled: chk('imResEnabled'),
         resolution_width: clampNum(parseInt(val('imResW', '1280'), 10) || 1280, 320, 7680),
@@ -922,6 +979,7 @@ async function openInstanceModal(inst = null) {
       });
     } else {
       payload.accent = autoAccent;
+      payload.avatar = avatarData || '';
     }
     const old = saveBtn.innerHTML;
     saveBtn.disabled = true;
@@ -966,8 +1024,28 @@ async function openInstanceModal(inst = null) {
   });
 }
 
+async function setInstancesView(view) {
+  if (!['cards', 'compact', 'list'].includes(view)) view = 'cards';
+  if (S.settings.instances_view === view) return;
+  S.settings.instances_view = view;
+  if (S.page === 'instances') renderInstances();
+  try {
+    const res = await callApi('save_settings', { instances_view: view });
+    if (res && res.settings) S.settings = res.settings;
+  } catch (e) {
+    toast('Не удалось сохранить вид инстансов: ' + (e.message || String(e)), 'error', 4500);
+  }
+}
+
 function bindInstancesEvents() {
   $('btnNewInstance').addEventListener('click', () => openInstanceModal(null));
+  const viewSwitch = $('instancesViewSwitch');
+  if (viewSwitch) {
+    viewSwitch.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-inst-view]');
+      if (btn) setInstancesView(btn.dataset.instView);
+    });
+  }
   const grid = $('instancesGrid');
 
   grid.addEventListener('click', async (e) => {

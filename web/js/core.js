@@ -40,6 +40,9 @@ const S = {
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = (name, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+const instanceAvatarHtml = (inst, cls = '') => (inst && inst.avatar)
+  ? `<img class="inst-avatar ${cls}" src="${esc(inst.avatar)}" alt="">`
+  : icon('cube', cls);
 const clampNum = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 function normalizeTheme(name) {
