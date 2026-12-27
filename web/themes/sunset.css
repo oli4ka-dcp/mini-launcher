@@ -1779,3 +1779,16 @@ html[data-theme="sunset"] .panel { box-shadow: inset 0 1px 0 rgba(255, 255, 255,
 @media (max-width: 600px) {
   .inst-view-tabs .chips { flex-basis: 100%; }
 }
+
+/* 3.13.19: настраиваемая копия инстанса */
+.modal.dup-modal { width: min(540px, 94vw); }
+.dup-name { margin-bottom: 4px; }
+.dup-name small { display: block; margin-top: 5px; font-size: 10px; color: var(--muted); line-height: 1.35; }
+.dup-options { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+.dup-option { display: flex; align-items: flex-start; gap: 9px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); cursor: pointer; }
+.dup-option:hover { border-color: var(--line-2); }
+.dup-option input { width: 14px; height: 14px; margin: 2px 0 0; flex: 0 0 auto; accent-color: var(--accent); }
+.dup-option span { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dup-option b { font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+.dup-option small { font-size: 10px; color: var(--muted); line-height: 1.35; }
+.dup-note { margin-top: 9px; font-size: 10px; color: var(--muted); line-height: 1.45; }

@@ -125,8 +125,15 @@ class Api:
 
     @guard
     def update_instance(self, instance_id: str, patch: dict[str, Any]) -> dict[str, Any]:
-        inst = self._store.update_instance(instance_id, patch or {})
-        return {"ok": True, "instance": self._store.public_instance(inst, self._mc.is_running(instance_id))}
+        old_id = instance_id
+        can_rename = not (self._mc.is_running(instance_id) or self._mc.is_busy(instance_id))
+        inst = self._store.update_instance(instance_id, patch or {}, rename_folder=can_rename)
+        return {
+            "ok": True,
+            "instance": self._store.public_instance(inst, self._mc.is_running(inst["id"])),
+            "old_id": old_id,
+            "active_instance_id": self._store.active_instance_id(),
+        }
 
     @guard
     def delete_instance(self, instance_id: str) -> dict[str, Any]:
@@ -144,13 +151,13 @@ class Api:
         return {"ok": True, "active_instance_id": instance_id}
 
     @guard
-    def duplicate_instance(self, instance_id: str) -> dict[str, Any]:
-        src = self._store.get_instance(instance_id)
-        payload = {k: src.get(k) for k in ("name", "mc_version", "loader", "loader_version", "memory_mb", "java_path", "resolution_enabled", "resolution_width", "resolution_height", "fullscreen", "jvm_args", "game_args", "server_host", "server_port", "accent")}
-        payload["name"] = (src.get("name") or "Инстанс") + " (копия)"[:48]
-        payload["name"] = payload["name"][:48]
-        inst = self._store.create_instance(payload)
-        return {"ok": True, "instance": self._store.public_instance(inst, False)}
+    def duplicate_instance(self, instance_id: str, options: dict[str, Any] | None = None) -> dict[str, Any]:
+        result = self._store.duplicate_instance(instance_id, options or {})
+        return {
+            "ok": True,
+            "instance": self._store.public_instance(result["instance"], False),
+            "copied": result.get("copied", []),
+        }
 
     # ------------------------------------------------------------------ versions
     @guard

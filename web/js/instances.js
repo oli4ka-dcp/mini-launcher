@@ -40,7 +40,7 @@ function instCardHtml(inst) {
       ${btn}
       <button type="button" class="btn btn-secondary btn-sm" data-action="open">${icon('arrow')}<span>Открыть</span></button>
       <button type="button" class="icon-btn" data-action="edit" title="Изменить настройки инстанса">${icon('edit')}</button>
-      <button type="button" class="icon-btn" data-action="duplicate" title="Создать копию настроек (без файлов)">${icon('layers')}</button>
+      <button type="button" class="icon-btn" data-action="duplicate" title="Создать копию инстанса">${icon('layers')}</button>
       <button type="button" class="icon-btn" data-action="delete" title="Удалить инстанс">${icon('trash')}</button>
     </div>
   </article>`;
@@ -612,15 +612,52 @@ function deleteViewContent(item) {
   });
 }
 
-async function duplicateInstance(inst) {
-  try {
-    const res = await callApi('duplicate_instance', inst.id);
-    await refreshState({ notify: false });
-    toast(`Создана копия настроек «${res.instance.name}». Файлы игра скачает при первом запуске.`, 'success', 4800);
-    if (S.page === 'instances') renderInstances();
-  } catch (e) {
-    toast(e.message || String(e), 'error', 6000);
-  }
+function duplicateInstance(inst) {
+  if (!inst) return;
+  const defaultName = `${inst.name || 'Инстанс'} (копия)`.slice(0, 48);
+  const options = [
+    ['dupSettings', 'settings', 'Настройки инстанса', 'Память, Java, разрешение, аргументы запуска, сервер и ник'],
+    ['dupMods', 'mods', 'Моды', 'Папка mods и coremods'],
+    ['dupResourcepacks', 'resourcepacks', 'Ресурспаки', 'resourcepacks и texturepacks'],
+    ['dupShaderpacks', 'shaderpacks', 'Шейдеры', 'shaderpacks'],
+    ['dupSaves', 'saves', 'Миры и сохранения', 'Папка saves'],
+    ['dupConfig', 'config', 'Конфиги модов', 'config и defaultconfigs'],
+    ['dupOptions', 'options', 'Настройки Minecraft', 'options.txt, servers.dat и другие файлы в корне'],
+    ['dupExtras', 'extras', 'Дополнительные файлы', 'Скриншоты, карты, настройки модов и прочая мелочь (без логов, кэша и бэкапов)'],
+  ];
+  closeModal();
+  openModal(`<div class="overlay" data-overlay="1"><div class="modal dup-modal" role="dialog" aria-modal="true">
+    <div class="modal-head"><div><h3>Копия инстанса</h3><p>${esc(inst.name || '')} · ${esc(inst.mc_version || '')} · ${esc(loaderName(inst.loader || 'vanilla'))}</p></div><button type="button" class="modal-close" data-close-modal title="Закрыть">${icon('close')}</button></div>
+    <div class="modal-body">
+      <div class="field dup-name"><label for="dupName">Название копии</label><input class="input" id="dupName" type="text" maxlength="48" value="${esc(defaultName)}" autocomplete="off" spellcheck="false"><small>Папка копии будет названа по этому имени.</small></div>
+      <div class="modal-section-title">Что скопировать</div>
+      <div class="dup-options">${options.map(([id, key, title, desc]) => `<label class="dup-option"><input type="checkbox" id="${id}" data-dup-key="${key}" checked><span><b>${esc(title)}</b><small>${esc(desc)}</small></span></label>`).join('')}</div>
+      <div class="dup-note">Файлы игры Minecraft и Java в копию не переносятся — при первом запуске лаунчер скачает нужную версию. Выбранные категории копируются в папку копии.</div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-secondary" data-close-modal>Отмена</button><button type="button" class="btn btn-primary" id="dupConfirm">${icon('layers')}<span>Создать копию</span></button></div>
+  </div></div>`);
+  const btn = $('dupConfirm');
+  btn.addEventListener('click', async () => {
+    const name = ($('dupName').value || '').trim();
+    if (!name) { toast('Введите название копии', 'warn', 3200); return; }
+    const payload = { name };
+    $('modalRoot').querySelectorAll('.dup-option input[data-dup-key]').forEach((el) => { payload[el.dataset.dupKey] = !!el.checked; });
+    const old = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner" style="width:13px;height:13px"></span><span>Копирование…</span>';
+    try {
+      const res = await callApi('duplicate_instance', inst.id, payload);
+      await refreshState({ notify: false });
+      closeModal();
+      if (S.page === 'instances') renderInstances();
+      const copiedNote = (res.copied || []).length ? ` Скопировано разделов: ${res.copied.length}.` : '';
+      toast(`Создана копия «${res.instance.name}».${copiedNote}`, 'success', 5200);
+    } catch (e) {
+      toast(e.message || String(e), 'error', 6500);
+      btn.disabled = false;
+      btn.innerHTML = old;
+    }
+  });
 }
 
 function confirmDeleteInstance(inst) {
@@ -891,8 +928,13 @@ async function openInstanceModal(inst = null) {
     saveBtn.innerHTML = '<span class="spinner" style="width:13px;height:13px"></span><span>Сохранение…</span>';
     try {
       if (editing) {
+        const oldId = inst.id;
         const res = await callApi('update_instance', inst.id, payload);
-        const idx = S.instances.findIndex((i) => i.id === inst.id);
+        if (S.activeId === oldId) S.activeId = res.instance.id;
+        if (S.instanceView && S.instanceView.id === oldId) S.instanceView.id = res.instance.id;
+        if (S.installedLoadedFor === oldId) { S.installedLoadedFor = null; S.installedByKey = new Map(); }
+        if (S.content && S.activeId === res.instance.id && oldId !== res.instance.id) S.content.data = S.content.data || null;
+        const idx = S.instances.findIndex((i) => i.id === oldId || i.id === res.instance.id);
         if (idx >= 0) S.instances[idx] = res.instance;
         closeModal();
         renderSidebar();

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import threading
 import time
@@ -15,6 +16,34 @@ APP_DIR_NAME = "MiniLauncher"
 LOADERS = ("vanilla", "fabric", "forge", "neoforge", "quilt")
 ACCENTS = ["#9be564", "#6ee7d8", "#8fb8ff", "#f6b45c", "#f58ea8", "#c39bff"]
 THEMES = ("cream", "graphite", "night", "forest", "sunset", "neon")
+_WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+_INSTANCE_FOLDER_MAX = 48
+_DUP_OPTION_KEYS = ("settings", "mods", "resourcepacks", "shaderpacks", "saves", "config", "options", "extras")
+_COPY_HANDLED_DIRS = {"mods", "coremods", "resourcepacks", "texturepacks", "shaderpacks", "saves", "config", "defaultconfigs"}
+_COPY_EXCLUDED_DIRS = {"versions", "libraries", "assets", "runtime", "logs", "crash-reports", "cache", ".cache", ".fabric", "debug", ".mixin.out", ".replay_cache", ".physics_mod_cache", "downloads", "backups", "replay_recordings", "replay_videos"}
+
+
+def _sanitize_instance_folder(raw: str) -> str:
+    text = "".join(" " if (ord(ch) < 32 or ch in '<>:"/\\|?*') else ch for ch in str(raw or ""))
+    text = re.sub(r"\s+", " ", text).strip(" .")
+    if not text or text in (".", ".."):
+        return ""
+    text = text[:_INSTANCE_FOLDER_MAX].rstrip(" .")
+    if not text or text in (".", ".."):
+        return ""
+    if text.upper() in _WINDOWS_RESERVED:
+        text = ("_" + text)[:_INSTANCE_FOLDER_MAX].rstrip(" .")
+    return text
+
+
+def _instance_folder_base(record: dict[str, Any]) -> str:
+    base = _sanitize_instance_folder(record.get("name") or "")
+    if base:
+        return base
+    version = _sanitize_instance_folder(record.get("mc_version") or "") or "minecraft"
+    loader = str(record.get("loader") or "vanilla").strip().lower()
+    fallback = f"{version}-{loader}" if loader and loader != "vanilla" else version
+    return _sanitize_instance_folder(fallback) or "instance"
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "active_instance": "",
@@ -121,6 +150,7 @@ class Store:
         self._locks: dict[str, threading.RLock] = {}
         self.settings: dict[str, Any] = dict(DEFAULT_SETTINGS)
         self.load_settings()
+        self._migrate_instance_folders()
 
     # ------------------------------------------------------------------ settings
     def load_settings(self) -> dict[str, Any]:
@@ -210,9 +240,79 @@ class Store:
             return self._locks[instance_id]
 
     def instance_dir(self, instance_id: str) -> Path:
-        if not instance_id or any(c in instance_id for c in "/\\..") or len(instance_id) > 40:
+        if (
+            not instance_id
+            or instance_id in (".", "..")
+            or any(c in instance_id for c in "/\\\x00")
+            or len(instance_id) > 64
+        ):
             raise KeyError("Инстанс не найден")
         return self.instances_dir / instance_id
+
+    def _allocate_instance_id(self, record: dict[str, Any], exclude: set[str] | None = None) -> str:
+        try:
+            existing = {d.name.casefold() for d in self.instances_dir.iterdir()}
+        except OSError:
+            existing = set()
+        if exclude:
+            existing -= {x.casefold() for x in exclude}
+        base = _instance_folder_base(record)
+        candidate = base
+        n = 2
+        while candidate.casefold() in existing or (self.instances_dir / candidate).exists():
+            suffix = f" ({n})"
+            trimmed = base[: max(1, _INSTANCE_FOLDER_MAX - len(suffix))].rstrip(" .")
+            candidate = f"{trimmed}{suffix}"
+            n += 1
+        return candidate
+
+    def _migrate_instance_folders(self) -> None:
+        """Переименовывает старые папки-хэши в понятные имена инстансов."""
+        with self._lock:
+            try:
+                dirs = [d for d in self.instances_dir.iterdir() if d.is_dir()]
+            except OSError:
+                return
+            existing = {d.name.casefold() for d in dirs}
+            changed_active = False
+            for d in sorted(dirs, key=lambda x: x.name):
+                data = load_json(d / "instance.json", None)
+                if not isinstance(data, dict):
+                    continue
+                old_id = str(data.get("id") or "")
+                if old_id != d.name or not re.fullmatch(r"[0-9a-f]{10}", old_id):
+                    continue
+                new_id = self._allocate_instance_id(data, exclude={old_id.casefold()})
+                if not new_id or new_id.casefold() == old_id.casefold():
+                    continue
+                target = self.instances_dir / new_id
+                try:
+                    d.rename(target)
+                except OSError:
+                    continue
+                data["id"] = new_id
+                try:
+                    save_json(target / "instance.json", data)
+                except OSError:
+                    try:
+                        target.rename(d)
+                    except OSError:
+                        pass
+                    continue
+                existing.discard(old_id.casefold())
+                existing.add(new_id.casefold())
+                if self.settings.get("active_instance") == old_id:
+                    self.settings["active_instance"] = new_id
+                    changed_active = True
+                old_log = self.logs_dir / f"game-{old_id}.log"
+                new_log = self.logs_dir / f"game-{new_id}.log"
+                if old_log.is_file() and not new_log.exists():
+                    try:
+                        old_log.rename(new_log)
+                    except OSError:
+                        pass
+            if changed_active:
+                save_json(self.config_path, self.settings)
 
     def game_dir(self, instance_id: str) -> Path:
         return self.instance_dir(instance_id) / ".minecraft"
@@ -276,18 +376,16 @@ class Store:
     def create_instance(self, data: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
             record = _new_instance_record(data, self.settings)
-            while (self.instances_dir / record["id"]).exists():
-                record["id"] = uuid.uuid4().hex[:10]
+            record["id"] = self._allocate_instance_id(record)
             (self.instances_dir / record["id"]).mkdir(parents=True, exist_ok=True)
             self.ensure_game_dirs(record["id"])
             save_json(self._instance_path(record["id"]), record)
-            if not self.settings.get("active_instance") and not load_json(self.config_path, {}).get("active_instance"):
-                pass
             return record
 
-    def update_instance(self, instance_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+    def update_instance(self, instance_id: str, patch: dict[str, Any], rename_folder: bool = True) -> dict[str, Any]:
         with self.lock_for(instance_id):
             inst = self.get_instance(instance_id)
+            old_name = inst.get("name")
             changed_game = False
             if "name" in patch:
                 name = str(patch["name"] or "").strip()[:48]
@@ -349,6 +447,29 @@ class Store:
             if changed_game:
                 inst["installed"] = False
                 inst["version_id"] = ""
+            if rename_folder and "name" in patch and inst.get("name") != old_name:
+                new_id = self._allocate_instance_id(inst, exclude={instance_id.casefold()})
+                if new_id.casefold() != instance_id.casefold():
+                    old_dir = self.instances_dir / instance_id
+                    target = self.instances_dir / new_id
+                    try:
+                        old_dir.rename(target)
+                    except OSError:
+                        pass
+                    else:
+                        old_id = instance_id
+                        inst["id"] = new_id
+                        instance_id = new_id
+                        if self.settings.get("active_instance") == old_id:
+                            self.settings["active_instance"] = new_id
+                            save_json(self.config_path, self.settings)
+                        old_log = self.logs_dir / f"game-{old_id}.log"
+                        new_log = self.logs_dir / f"game-{new_id}.log"
+                        if old_log.is_file() and not new_log.exists():
+                            try:
+                                old_log.rename(new_log)
+                            except OSError:
+                                pass
             self.ensure_game_dirs(instance_id)
             return self.save_instance(inst)
 
@@ -358,6 +479,105 @@ class Store:
             if not d.exists():
                 raise KeyError("Инстанс не найден")
             shutil.rmtree(d)
+
+    def duplicate_instance(self, instance_id: str, options: dict[str, Any] | None = None) -> dict[str, Any]:
+        src = self.get_instance(instance_id)
+        raw = options if isinstance(options, dict) else {}
+        opts = {key: bool(raw.get(key, True)) for key in _DUP_OPTION_KEYS}
+        src_name = str(src.get("name") or "Инстанс")
+        new_name = str(raw.get("name") or "").strip()[:48] or f"{src_name} (копия)"[:48]
+        payload: dict[str, Any] = {
+            "name": new_name,
+            "mc_version": src.get("mc_version"),
+            "loader": src.get("loader"),
+            "loader_version": src.get("loader_version"),
+        }
+        if opts["settings"]:
+            for key in (
+                "memory_mb", "java_path", "resolution_enabled", "resolution_width", "resolution_height",
+                "fullscreen", "jvm_args", "game_args", "server_host", "server_port", "profile_nickname", "accent",
+            ):
+                if key in src:
+                    payload[key] = src.get(key)
+        new = self.create_instance(payload)
+        try:
+            copied = self._copy_instance_files(self.game_dir(instance_id), self.game_dir(new["id"]), opts)
+        except Exception:
+            try:
+                self.delete_instance(new["id"])
+            except Exception:
+                pass
+            raise
+        if copied:
+            try:
+                self.update_size(new["id"])
+            except Exception:
+                pass
+        return {"instance": self.get_instance(new["id"]), "copied": copied}
+
+    def _copy_instance_files(self, src_game: Path, dst_game: Path, opts: dict[str, bool]) -> list[str]:
+        copied: list[str] = []
+
+        def copy_dir(*names: str) -> bool:
+            ok = False
+            for name in names:
+                source = src_game / name
+                if source.exists():
+                    shutil.copytree(source, dst_game / name, dirs_exist_ok=True)
+                    ok = True
+            return ok
+
+        if opts.get("mods") and copy_dir("mods", "coremods"):
+            copied.append("mods")
+        if opts.get("resourcepacks") and copy_dir("resourcepacks", "texturepacks"):
+            copied.append("resourcepacks")
+        if opts.get("shaderpacks") and copy_dir("shaderpacks"):
+            copied.append("shaderpacks")
+        if opts.get("saves") and copy_dir("saves"):
+            copied.append("saves")
+        if opts.get("config") and copy_dir("config", "defaultconfigs"):
+            copied.append("config")
+        if opts.get("options") and src_game.is_dir():
+            ok = False
+            for entry in src_game.iterdir():
+                if not entry.is_file():
+                    continue
+                low = entry.name.lower()
+                if low == "mini-content.json" or low.startswith("hs_err_pid") or low.endswith((".log", ".tmp")):
+                    continue
+                shutil.copy2(entry, dst_game / entry.name)
+                ok = True
+            if ok:
+                copied.append("options")
+        if opts.get("extras") and src_game.is_dir():
+            ok = False
+            for entry in src_game.iterdir():
+                if not entry.is_dir():
+                    continue
+                if entry.name in _COPY_HANDLED_DIRS or entry.name in _COPY_EXCLUDED_DIRS:
+                    continue
+                shutil.copytree(entry, dst_game / entry.name, dirs_exist_ok=True)
+                ok = True
+            if ok:
+                copied.append("extras")
+        allowed_kinds = set()
+        if opts.get("mods"):
+            allowed_kinds.add("mods")
+        if opts.get("resourcepacks"):
+            allowed_kinds.add("resourcepacks")
+        if opts.get("shaderpacks"):
+            allowed_kinds.add("shaderpacks")
+        if allowed_kinds and (src_game / "mini-content.json").is_file():
+            registry = load_json(src_game / "mini-content.json", None)
+            if isinstance(registry, dict) and isinstance(registry.get("items"), dict):
+                filtered = {
+                    key: value for key, value in registry["items"].items()
+                    if isinstance(value, dict) and value.get("kind") in allowed_kinds
+                }
+                out = {key: value for key, value in registry.items() if key != "items"}
+                out["items"] = filtered
+                save_json(dst_game / "mini-content.json", out)
+        return copied
 
     def set_active(self, instance_id: str) -> None:
         inst = self.get_instance(instance_id)
