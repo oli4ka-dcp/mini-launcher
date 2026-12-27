@@ -24,6 +24,7 @@ support/discord-bot/discord_tickets.db
 support/telegram-bot/tickets.db
 *.db
 *.db-journal
+*.db.bak-*
 *.log
 .multitool/
 

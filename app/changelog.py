@@ -5,6 +5,16 @@ from typing import Any
 
 RELEASES: list[dict[str, Any]] = [
     {
+        "version": "3.13.11",
+        "date": "2026-12-27",
+        "title": "Только Telegram в поддержке",
+        "changes": [
+            "Вкладка «Поддержка» упрощена: осталась одна карточка — Telegram-бот @MiniLauncher_support_bot.",
+            "Discord-карточка, кнопка и ссылка удалены из лаунчера и лендинга; Discord-бот остановлен.",
+            "Проверка: в собранном EXE 3.13.11 вкладка «Поддержка» показывает только Telegram, кнопка открывает https://t.me/MiniLauncher_support_bot.",
+        ],
+    },
+    {
         "version": "3.13.10",
         "date": "2026-12-27",
         "title": "Убран Ko-fi из списка донатов",

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Discord-бот поддержки Мини-Лаунчера (MVP).
+"""Discord-бот поддержки Мини-Лаунчера.
 
 Возможности:
-- /support — панель с кнопками «Частые вопросы», «Написать в поддержку», «Мои обращения»;
+- /support — панель с кнопками «Частые вопросы», «Создать обращение», «Мои обращения»;
 - FAQ по разделам с выпадающими списками;
-- обращение через модальное окно, переписка и ответы администратора;
-- /tickets, /answer, /close для администратора.
+- приватные обращения в каналах и ответы поддержки;
+- /tickets, /answer, /close для администратора и роли «Поддержка»;
+- динамические голосовые комнаты.
 
 Запуск: заполните .env (DISCORD_BOT_TOKEN, DISCORD_ADMIN_USER_ID) и запустите
 start-discord-bot.bat. Нужен пакет discord.py (requirements.txt).
@@ -28,8 +29,53 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from layout_spec import (
+    CAT_ARCHIVE,
+    CAT_COMMUNITY,
+    CAT_STAFF,
+    CAT_SUPPORT,
+    CAT_TICKETS,
+    CAT_WELCOME,
+    CH_GENERAL,
+    CH_GUIDE,
+    CH_IDEAS,
+    CH_LOGS,
+    CH_NEWS,
+    CH_PANEL,
+    CH_RULES,
+    CH_SCREENSHOTS,
+    COLOR,
+    COLOR_ERR,
+    COLOR_OK,
+    INSTALLER_URL,
+    LAUNCHER_VERSION,
+    SITE_URL,
+    STAFF_ROLE_ID as DEFAULT_STAFF_ROLE_ID,
+    STAFF_ROLE_NAME,
+    TICKET_CATEGORIES,
+    TICKET_CATEGORY_LABELS,
+    TITLE_GENERAL,
+    TITLE_GUIDE,
+    TITLE_IDEAS,
+    TITLE_NEWS,
+    TITLE_PANEL,
+    TITLE_RULES,
+    TITLE_SCREENSHOTS,
+    VOICE_GATEWAY,
+    VOICE_MAIN,
+    VOICE_TEMP_LIMIT,
+    VOICE_TEMP_MAX_NAME,
+    VOICE_TEMP_PREFIX,
+)
+
 BASE_DIR = Path(__file__).resolve().parent
 logger = logging.getLogger("minilauncher.discord")
+
+
+def allow_dm_and_user_install(func):
+    func = app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)(func)
+    func = app_commands.allowed_installs(guilds=True, users=True)(func)
+    return func
 
 
 def load_dotenv_file(path: Path) -> None:
@@ -60,33 +106,21 @@ except ValueError:
     GUILD_ID = 0
 DB_PATH = BASE_DIR / "discord_tickets.db"
 FAQ_PATH = BASE_DIR.parent / "telegram-bot" / "faq.json"
-COLOR = 0x9BE564
-COLOR_OK = 0x57C785
-COLOR_ERR = 0xD24B3F
 MAX_TEXT = 2000
 
-INFO_CATEGORY_NAME = "🚀 О ЛАУНЧЕРЕ"
-COMMUNITY_CATEGORY_NAME = "💬 ОБЩЕНИЕ"
-SUPPORT_CATEGORY_NAME = "🎫 ПОДДЕРЖКА"
-TICKETS_CATEGORY_NAME = "🎫 ОБРАЩЕНИЯ"
-ARCHIVE_CATEGORY_NAME = "📁 АРХИВ"
-ADMIN_CATEGORY_NAME = "🛠 АДМИНИСТРАЦИЯ"
+INFO_CATEGORY_NAME = CAT_WELCOME
+COMMUNITY_CATEGORY_NAME = CAT_COMMUNITY
 VOICE_CATEGORY_NAME = COMMUNITY_CATEGORY_NAME
-VOICE_PERMANENT_NAME = "🔊 Голос"
-VOICE_GATEWAY_NAME = "➕ Создать комнату"
+SUPPORT_CATEGORY_NAME = CAT_SUPPORT
+TICKETS_CATEGORY_NAME = CAT_TICKETS
+ARCHIVE_CATEGORY_NAME = CAT_ARCHIVE
+ADMIN_CATEGORY_NAME = CAT_STAFF
+VOICE_PERMANENT_NAME = VOICE_MAIN
+VOICE_GATEWAY_NAME = VOICE_GATEWAY
 VOICE_EXTRA_NAMES: tuple[str, ...] = ()
-VOICE_TEMP_PREFIX = "🔊 Комната"
-VOICE_TEMP_LIMIT = 10
-VOICE_TEMP_MAX_NAME = 100
 
-CATEGORIES = [
-    ("launch", "🚀 Запуск и установка"),
-    ("mods", "🧩 Моды и ресурспаки"),
-    ("servers", "🌐 Серверы и сеть"),
-    ("skins", "🎨 Скины и темы"),
-    ("other", "📌 Другое"),
-]
-CATEGORY_LABELS = {key: label for key, label in CATEGORIES}
+CATEGORIES = list(TICKET_CATEGORIES)
+CATEGORY_LABELS = dict(TICKET_CATEGORY_LABELS)
 FAQ_CATEGORIES = [
     ("setup", "🚀 Установка и запуск", "Первый запуск, Java и обновления"),
     ("mods", "🧩 Моды и каталог", "Моды, ресурспаки и шейдеры"),
@@ -283,6 +317,21 @@ def is_admin(user_id: int) -> bool:
     return bool(ADMIN_USER_ID) and int(user_id) == ADMIN_USER_ID
 
 
+def is_support_member(user: discord.abc.User | None, guild: discord.Guild | None = None) -> bool:
+    if user is None:
+        return False
+    if is_admin(int(user.id)):
+        return True
+    member = user if isinstance(user, discord.Member) else None
+    if member is None and guild is not None:
+        member = guild.get_member(int(user.id))
+    if member is None:
+        return False
+    config = get_guild_config(member.guild.id) or {}
+    staff_role_id = int(config.get("staff_role_id") or DEFAULT_STAFF_ROLE_ID)
+    return bool(staff_role_id) and any(role.id == staff_role_id for role in member.roles)
+
+
 def get_open_ticket_for_user(guild_id: int, user_id: int) -> sqlite3.Row | None:
     with closing(db()) as conn:
         return conn.execute(
@@ -356,6 +405,9 @@ def staff_overwrites(guild: discord.Guild, config: dict[str, Any], *, everyone_v
             view_channel=everyone_view,
             send_messages=everyone_send,
             read_message_history=everyone_view,
+            create_public_threads=everyone_send,
+            create_private_threads=everyone_send,
+            send_messages_in_threads=everyone_send,
         ),
         guild.me: _member_overwrite(),
     }
@@ -400,47 +452,31 @@ async def send_log(guild: discord.Guild | None, title: str, description: str) ->
 
 def server_panel_embed() -> discord.Embed:
     embed = discord.Embed(
-        title="💬 Поддержка MiniLauncher",
+        title=TITLE_PANEL,
         description=(
-            "Нужна помощь с лаунчером? Выберите действие ниже — помогу с установкой, модами, "
-            "серверами и другими вопросами.\n\nПароль Microsoft и коды входа не отправляйте."
+            "Нужна помощь с лаунчером? Выберите действие ниже.\n\n"
+            "Никогда не отправляйте пароль Microsoft, коды входа и платёжные данные."
         ),
         color=COLOR,
     )
-    embed.add_field(name="Частые вопросы", value="Готовые ответы по установке, модам, скинам и серверам.", inline=True)
-    embed.add_field(name="Создать обращение", value="Приватный канал только для вас и поддержки.", inline=True)
-    embed.add_field(name="Мои обращения", value="Статусы и переписка по вашим обращениям.", inline=True)
-    embed.set_footer(text="MiniLauncher • поддержка")
+    embed.set_footer(text="MiniLauncher")
     return embed
 
 
 def rules_embed() -> discord.Embed:
     embed = discord.Embed(
-        title="📌 Правила MiniLauncher",
-        description="Добро пожаловать! Это сообщество и поддержка Мини-Лаунчера.",
+        title=TITLE_RULES,
+        description=(
+            "1. Уважение: без оскорблений, травли и токсичного поведения.\n"
+            "2. Тематика: пишите в подходящих каналах, без спама и рекламы.\n"
+            "3. Безопасность: не отправляйте пароли, коды входа и платёжные данные.\n"
+            "4. Контент: без NSFW, шок-контента и запрещённых материалов.\n"
+            "5. Поддержка: опишите проблему подробно и приложите лог из `%APPDATA%\\MiniLauncher\\logs`; обращения — в <#{{support}}>.\n"
+            "6. Модерация: спорные ситуации решайте в личных сообщениях с администрацией."
+        ),
         color=COLOR,
     )
-    embed.add_field(
-        name="Как получить помощь",
-        value="Откройте канал <#{{support}}> и нажмите **«Создать обращение»** — бот создаст приватный канал для вашего вопроса.",
-        inline=False,
-    )
-    embed.add_field(
-        name="Что приложить",
-        value="Версию лаунчера, версию Windows, что делали и что произошло. При необходимости — последние строки лога из `%APPDATA%\\MiniLauncher\\logs`.",
-        inline=False,
-    )
-    embed.add_field(
-        name="Общение",
-        value="Уважайте друг друга. Без спама, рекламы, оскорблений и обсуждения запрещённых вещей.",
-        inline=False,
-    )
-    embed.add_field(
-        name="Безопасность",
-        value="Никогда не отправляйте пароль Microsoft, коды входа и платёжные данные — поддержка их не запрашивает.",
-        inline=False,
-    )
-    embed.set_footer(text="MiniLauncher • правила")
+    embed.set_footer(text="MiniLauncher")
     return embed
 
 
@@ -452,12 +488,12 @@ async def setup_guild(guild: discord.Guild, admin_member: discord.Member) -> dic
     config = get_guild_config(guild.id) or {}
     staff_role = guild.get_role(int(config.get("staff_role_id") or 0)) if config.get("staff_role_id") else None
     if staff_role is None:
-        staff_role = discord.utils.get(guild.roles, name="Поддержка")
+        staff_role = guild.get_role(DEFAULT_STAFF_ROLE_ID) or discord.utils.get(guild.roles, name=STAFF_ROLE_NAME)
     if staff_role is None:
         try:
             staff_role = await guild.create_role(
-                name="Поддержка",
-                colour=discord.Colour.from_rgb(217, 154, 58),
+                name=STAFF_ROLE_NAME,
+                colour=discord.Colour(COLOR),
                 mentionable=False,
                 reason="Настройка поддержки MiniLauncher",
             )
@@ -465,8 +501,8 @@ async def setup_guild(guild: discord.Guild, admin_member: discord.Member) -> dic
             staff_role = None
     config = save_guild_config(guild.id, staff_role_id=staff_role.id if staff_role else 0)
 
-    async def ensure_category(name: str, *, everyone_view: bool) -> discord.CategoryChannel:
-        overwrites = staff_overwrites(guild, config, everyone_view=everyone_view)
+    async def ensure_category(name: str, *, everyone_view: bool, everyone_send: bool = False) -> discord.CategoryChannel:
+        overwrites = staff_overwrites(guild, config, everyone_view=everyone_view, everyone_send=everyone_send)
         category = discord.utils.get(guild.categories, name=name)
         if category is None:
             category = await guild.create_category(name, overwrites=overwrites, reason="Настройка поддержки MiniLauncher")
@@ -474,8 +510,15 @@ async def setup_guild(guild: discord.Guild, admin_member: discord.Member) -> dic
             await category.edit(overwrites=overwrites)
         return category
 
-    async def ensure_channel(name: str, category: discord.CategoryChannel, *, everyone_view: bool, topic: str) -> discord.TextChannel:
-        overwrites = staff_overwrites(guild, config, everyone_view=everyone_view, everyone_send=False)
+    async def ensure_channel(
+        name: str,
+        category: discord.CategoryChannel,
+        *,
+        everyone_view: bool,
+        topic: str,
+        everyone_send: bool = False,
+    ) -> discord.TextChannel:
+        overwrites = staff_overwrites(guild, config, everyone_view=everyone_view, everyone_send=everyone_send)
         channel = discord.utils.get(category.text_channels, name=name) or discord.utils.get(guild.text_channels, name=name)
         if channel is None:
             channel = await category.create_text_channel(name, overwrites=overwrites, topic=topic[:1024], reason="Настройка поддержки MiniLauncher")
@@ -483,22 +526,51 @@ async def setup_guild(guild: discord.Guild, admin_member: discord.Member) -> dic
             await channel.edit(category=category, overwrites=overwrites, topic=topic[:1024])
         return channel
 
+    async def ensure_forum(
+        name: str,
+        category: discord.CategoryChannel,
+        *,
+        everyone_view: bool,
+        everyone_send: bool,
+        topic: str,
+    ) -> discord.ForumChannel:
+        overwrites = staff_overwrites(guild, config, everyone_view=everyone_view, everyone_send=everyone_send)
+        channel = discord.utils.get(category.forums, name=name) if hasattr(category, "forums") else None
+        if channel is None:
+            channel = next(
+                (c for c in guild.channels if getattr(c, "type", None) == discord.ChannelType.forum and c.name == name),
+                None,
+            )
+        if channel is None:
+            channel = await category.create_forum(
+                name,
+                topic=topic[:1024],
+                overwrites=overwrites,
+                reason="Настройка поддержки MiniLauncher",
+            )
+        else:
+            await channel.edit(category=category, overwrites=overwrites, topic=topic[:1024])
+        return channel
+
     info_category = await ensure_category(INFO_CATEGORY_NAME, everyone_view=True)
-    community_category = await ensure_category(COMMUNITY_CATEGORY_NAME, everyone_view=True)
+    community_category = await ensure_category(COMMUNITY_CATEGORY_NAME, everyone_view=True, everyone_send=True)
     support_category = await ensure_category(SUPPORT_CATEGORY_NAME, everyone_view=True)
-    support_channel = await ensure_channel("панель", support_category, everyone_view=True, topic="Панель поддержки Мини-Лаунчера")
-    rules_channel = await ensure_channel("правила", info_category, everyone_view=True, topic="Правила и информация о сервере")
-    tickets_category = await ensure_category(TICKETS_CATEGORY_NAME, everyone_view=False)
-    archive_category = await ensure_category(ARCHIVE_CATEGORY_NAME, everyone_view=False)
     admin_category = await ensure_category(ADMIN_CATEGORY_NAME, everyone_view=False)
-    log_channel = await ensure_channel("логи", admin_category, everyone_view=False, topic="Логи обращений и действий поддержки")
+    rules_channel = await ensure_channel(CH_RULES, info_category, everyone_view=True, topic="Правила сервера и полезные ссылки")
+    news_channel = await ensure_channel(CH_NEWS, info_category, everyone_view=True, topic="Обновления Мини-Лаунчера и жизнь сервера")
+    guide_channel = await ensure_channel(CH_GUIDE, info_category, everyone_view=True, topic="Установка и файлы лаунчера")
+    ideas_channel = await ensure_forum(
+        CH_IDEAS, community_category,
+        everyone_view=True, everyone_send=True,
+        topic="Идеи и предложения по улучшению Мини-Лаунчера",
+    )
+    support_channel = await ensure_channel(CH_PANEL, support_category, everyone_view=True, topic="Частые вопросы и обращения в поддержку MiniLauncher")
+    log_channel = await ensure_channel(CH_LOGS, admin_category, everyone_view=False, topic="Журнал обращений и действий поддержки")
 
     config = save_guild_config(
         guild.id,
         support_channel_id=support_channel.id,
         rules_channel_id=rules_channel.id,
-        tickets_category_id=tickets_category.id,
-        archive_category_id=archive_category.id,
         log_channel_id=log_channel.id,
     )
 
@@ -515,7 +587,16 @@ async def setup_guild(guild: discord.Guild, admin_member: discord.Member) -> dic
         save_guild_config(guild.id, panel_message_id=panel_message.id)
 
     rules_embed_obj = rules_embed()
-    rules_embed_obj.set_field_at(0, name=rules_embed_obj.fields[0].name, value=rules_embed_obj.fields[0].value.replace("{{support}}", support_channel.mention), inline=False)
+    if "{{support}}" in (rules_embed_obj.description or ""):
+        rules_embed_obj.description = rules_embed_obj.description.replace("{{support}}", support_channel.mention)
+    for idx, field in enumerate(rules_embed_obj.fields):
+        if "{{support}}" in field.value:
+            rules_embed_obj.set_field_at(
+                idx,
+                name=field.name,
+                value=field.value.replace("{{support}}", support_channel.mention),
+                inline=field.inline,
+            )
     rules_message = None
     if config.get("rules_message_id"):
         try:
@@ -527,71 +608,70 @@ async def setup_guild(guild: discord.Guild, admin_member: discord.Member) -> dic
         rules_message = await rules_channel.send(embed=rules_embed_obj)
         save_guild_config(guild.id, rules_message_id=rules_message.id)
 
-    # Голосовые каналы живут в категории «Общение»: один постоянный канал и шлюз.
-    voice_category = community_category
-    voice_channels: list[discord.VoiceChannel] = []
-    try:
-        voice_overwrites: dict[Any, discord.PermissionOverwrite] = {
-            guild.default_role: discord.PermissionOverwrite(view_channel=True, connect=True, speak=True),
-            guild.me: discord.PermissionOverwrite(view_channel=True, connect=True, speak=True, manage_channels=True, move_members=True),
-        }
-        voice_admin = guild.get_member(ADMIN_USER_ID) if ADMIN_USER_ID else None
-        if voice_admin is not None:
-            voice_overwrites[voice_admin] = discord.PermissionOverwrite(view_channel=True, connect=True, speak=True, manage_channels=True, move_members=True)
-        if staff_role is not None:
-            voice_overwrites[staff_role] = discord.PermissionOverwrite(view_channel=True, connect=True, speak=True, manage_channels=True, move_members=True)
-        for pos, voice_name in enumerate((VOICE_PERMANENT_NAME, *VOICE_EXTRA_NAMES, VOICE_GATEWAY_NAME)):
-            channel = discord.utils.get(voice_category.voice_channels, name=voice_name) or discord.utils.get(guild.voice_channels, name=voice_name)
-            if channel is None:
-                channel = await voice_category.create_voice_channel(voice_name, overwrites=voice_overwrites, position=pos, reason="Настройка голосовых комнат MiniLauncher")
-            else:
-                await channel.edit(category=voice_category, overwrites=voice_overwrites, position=pos)
-            voice_channels.append(channel)
-    except Exception:  # noqa: BLE001
-        logger.exception("Не удалось настроить голосовые каналы при /setup")
-
     await send_log(
         guild,
         "⚙️ Сервер поддержки настроен",
-        f"Администратор: {admin_member.mention}\nКанал поддержки: {support_channel.mention}\nКатегория обращений: {tickets_category.name}\nАрхив: {archive_category.name}\nЛоги: {log_channel.mention}",
+        f"Администратор: {admin_member.mention}\nКанал поддержки: {support_channel.mention}\nЛоги: {log_channel.mention}",
     )
     return {
         "support_channel": support_channel,
         "rules_channel": rules_channel,
-        "tickets_category": tickets_category,
-        "archive_category": archive_category,
         "log_channel": log_channel,
         "staff_role": staff_role,
-        "voice_category": voice_category,
-        "voice_channels": voice_channels,
     }
 
 
+async def ensure_ticket_category(guild: discord.Guild, kind: str = "tickets") -> discord.CategoryChannel:
+    config = get_guild_config(guild.id) or save_guild_config(guild.id)
+    name = TICKETS_CATEGORY_NAME if kind == "tickets" else ARCHIVE_CATEGORY_NAME
+    key = "tickets_category_id" if kind == "tickets" else "archive_category_id"
+    category = None
+    raw_id = int(config.get(key) or 0)
+    if raw_id:
+        category = guild.get_channel(raw_id)
+        if category is None:
+            try:
+                category = await guild.fetch_channel(raw_id)
+            except Exception:  # noqa: BLE001
+                category = None
+    if not isinstance(category, discord.CategoryChannel):
+        category = discord.utils.get(guild.categories, name=name)
+    if category is None:
+        overwrites = staff_overwrites(guild, config, everyone_view=False, everyone_send=False)
+        category = await guild.create_category(name, overwrites=overwrites, reason="Категория обращений MiniLauncher")
+    if int(config.get(key) or 0) != category.id:
+        save_guild_config(guild.id, **{key: category.id})
+    return category
+
+
 async def create_ticket_channel(guild: discord.Guild, member: discord.Member, category_key: str, text: str) -> tuple[int | None, discord.TextChannel | None, bool]:
-    config = get_guild_config(guild.id)
-    if not config or not config.get("tickets_category_id"):
-        raise RuntimeError("Сервер ещё не настроен: администратор должен выполнить /setup.")
     existing = get_open_ticket_for_user(guild.id, member.id)
     if existing and int(existing["channel_id"] or 0):
         channel = guild.get_channel(int(existing["channel_id"]))
         if channel is not None:
             return None, channel, True
         update_ticket(int(existing["id"]), "closed")
-    category = CATEGORY_LABELS.get(category_key, "📌 Другое")
+    tickets_category = await ensure_ticket_category(guild, "tickets")
+    config = get_guild_config(guild.id) or save_guild_config(guild.id, tickets_category_id=tickets_category.id)
+    category = CATEGORY_LABELS.get(category_key, "Другое")
     ticket_id = create_ticket(member.id, member.name, text, category, guild.id, 0)
     add_message(ticket_id, "user", text)
-    tickets_category = guild.get_channel(int(config["tickets_category_id"]))
-    if tickets_category is None:
-        raise RuntimeError("Категория обращений не найдена. Выполните /setup заново.")
     base = re.sub(r"[^a-z0-9-]+", "-", member.name.lower()).strip("-")[:18] or "user"
     channel_name = f"ticket-{ticket_id:04d}-{base}"[:100]
-    channel = await guild.create_text_channel(
-        channel_name,
-        category=tickets_category,
-        overwrites=ticket_channel_overwrites(guild, config, member),
-        topic=f"Обращение #{ticket_id} · {category} · {member}"[:1024],
-        reason=f"Обращение MiniLauncher #{ticket_id}",
-    )
+    try:
+        channel = await guild.create_text_channel(
+            channel_name,
+            category=tickets_category,
+            overwrites=ticket_channel_overwrites(guild, config, member),
+            topic=f"Обращение #{ticket_id} · {category} · {member}"[:1024],
+            reason=f"Обращение MiniLauncher #{ticket_id}",
+        )
+    except Exception:
+        with closing(db()) as conn:
+            conn.execute("DELETE FROM messages WHERE ticket_id = ?", (ticket_id,))
+            conn.execute("DELETE FROM tickets WHERE id = ?", (ticket_id,))
+            conn.commit()
+        raise
     set_ticket_channel(ticket_id, channel.id)
     ticket = get_ticket(ticket_id)
     embed = build_ticket_embed(ticket, get_messages(ticket_id), title=f"🎫 Обращение #{ticket_id}")
@@ -618,14 +698,16 @@ async def create_ticket_channel(guild: discord.Guild, member: discord.Member, ca
 # ------------------------------------------------------------------ embeds
 def panel_embed() -> discord.Embed:
     embed = discord.Embed(
-        title="💬 Поддержка MiniLauncher",
-        description="Нужна помощь с лаунчером? Выберите действие ниже — я передам обращение администратору и пришлю ответ.\n\nПароль Microsoft и коды входа не отправляйте.",
+        title="Поддержка MiniLauncher",
+        description=(
+            "Личный бот поддержки **Мини-Лаунчера**.\n\n"
+            "Выберите действие ниже: скачать лаунчер, посмотреть частые вопросы, "
+            "создать обращение или проверить его статус.\n\n"
+            "Никогда не отправляйте пароль Microsoft, коды входа и платёжные данные."
+        ),
         color=COLOR,
     )
-    embed.add_field(name="Частые вопросы", value="Готовые ответы по установке, модам, скинам и серверам.", inline=True)
-    embed.add_field(name="Создать обращение", value="Выберите тему и опишите проблему.", inline=True)
-    embed.add_field(name="Мои обращения", value="Статусы и переписка по вашим обращениям.", inline=True)
-    embed.set_footer(text="MiniLauncher • поддержка")
+    embed.set_footer(text="MiniLauncher • бот поддержки")
     return embed
 
 
@@ -640,7 +722,7 @@ def faq_menu_embed() -> discord.Embed:
         description="Собрали ответы на самые частые вопросы о Мини-Лаунчере.\nВыберите раздел в списке ниже.\n\n" + "\n".join(sections),
         color=COLOR,
     )
-    embed.set_footer(text="Если ответа нет — нажмите «Написать в поддержку» в /support")
+    embed.set_footer(text="Если ответа нет — нажмите «Создать обращение» в панели поддержки")
     return embed
 
 
@@ -731,7 +813,7 @@ class NewTicketModal(discord.ui.Modal, title="Новое обращение"):
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         if not interaction.response.is_done():
-            await interaction.response.defer(ephemeral=True, thinking=True)
+            await interaction.response.defer(ephemeral=interaction.guild is not None, thinking=True)
         category = CATEGORY_LABELS.get(self.category_key, "📌 Другое")
         text = str(self.text.value).strip()
         guild = interaction.guild
@@ -764,8 +846,12 @@ class NewTicketModal(discord.ui.Modal, title="Новое обращение"):
         add_message(ticket_id, "user", text)
         ticket = get_ticket(ticket_id)
         await notify_admin_new_ticket(ticket)
-        embed = build_ticket_embed(ticket, get_messages(ticket_id), title=f"✅ Обращение #{ticket_id} создано")
-        await interaction.followup.send(embed=embed, view=UserTicketView(ticket_id), ephemeral=True)
+        embed = build_ticket_embed(ticket, get_messages(ticket_id), title=f"Обращение #{ticket_id} создано")
+        await interaction.followup.send(
+            embed=embed,
+            view=UserTicketView(ticket_id),
+            ephemeral=interaction.guild is not None,
+        )
 
 
 class UserReplyModal(discord.ui.Modal, title="Дополнить обращение"):
@@ -783,7 +869,7 @@ class UserReplyModal(discord.ui.Modal, title="Дополнить обращен�
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         if not interaction.response.is_done():
-            await interaction.response.defer(ephemeral=True, thinking=True)
+            await interaction.response.defer(ephemeral=interaction.guild is not None, thinking=True)
         ticket = get_ticket(self.ticket_id)
         if not ticket or int(ticket["user_id"]) != int(interaction.user.id):
             await interaction.followup.send("Обращение не найдено.", ephemeral=True)
@@ -796,8 +882,12 @@ class UserReplyModal(discord.ui.Modal, title="Дополнить обращен�
         update_ticket(self.ticket_id, "open")
         await notify_admin_user_message(self.ticket_id, ticket["username"], text)
         ticket = get_ticket(self.ticket_id)
-        embed = build_ticket_embed(ticket, get_messages(self.ticket_id), title=f"✅ Сообщение отправлено · #{self.ticket_id}")
-        await interaction.followup.send(embed=embed, view=UserTicketView(self.ticket_id), ephemeral=True)
+        embed = build_ticket_embed(ticket, get_messages(self.ticket_id), title=f"Сообщение отправлено · #{self.ticket_id}")
+        await interaction.followup.send(
+            embed=embed,
+            view=UserTicketView(self.ticket_id),
+            ephemeral=interaction.guild is not None,
+        )
 
 
 class AdminReplyModal(discord.ui.Modal):
@@ -814,7 +904,7 @@ class AdminReplyModal(discord.ui.Modal):
         self.ticket_id = ticket_id
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
-        if not is_admin(int(interaction.user.id)):
+        if not is_support_member(interaction.user, interaction.guild):
             await interaction.response.send_message("Недостаточно прав.", ephemeral=True)
             return
         if not interaction.response.is_done():
@@ -966,8 +1056,8 @@ class UserTicketView(discord.ui.View):
             def __init__(self):
                 super().__init__(label="📋 Мои обращения", style=discord.ButtonStyle.secondary)
 
-            async def callback(self, interaction: discord.Interaction) -> None:
-                await show_my_tickets(interaction)
+        async def callback(self, interaction: discord.Interaction) -> None:
+            await show_my_tickets(interaction, use_edit=interaction.guild is None and interaction.message is not None)
 
         return ListButton()
 
@@ -1000,7 +1090,7 @@ class AdminTicketView(discord.ui.View):
                 super().__init__(label="💬 Ответить", style=discord.ButtonStyle.primary)
 
             async def callback(self, interaction: discord.Interaction) -> None:
-                if not is_admin(int(interaction.user.id)):
+                if not is_support_member(interaction.user, interaction.guild):
                     await interaction.response.send_message("Недостаточно прав.", ephemeral=True)
                     return
                 await interaction.response.send_modal(AdminReplyModal(ticket_id))
@@ -1015,7 +1105,7 @@ class AdminTicketView(discord.ui.View):
                 super().__init__(label="🔒 Закрыть", style=discord.ButtonStyle.danger)
 
             async def callback(self, interaction: discord.Interaction) -> None:
-                if not is_admin(int(interaction.user.id)):
+                if not is_support_member(interaction.user, interaction.guild):
                     await interaction.response.send_message("Недостаточно прав.", ephemeral=True)
                     return
                 row = get_ticket(ticket_id)
@@ -1042,7 +1132,7 @@ class AdminTicketView(discord.ui.View):
                 super().__init__(label="📂 Открыть переписку", style=discord.ButtonStyle.secondary)
 
             async def callback(self, interaction: discord.Interaction) -> None:
-                if not is_admin(int(interaction.user.id)):
+                if not is_support_member(interaction.user, interaction.guild):
                     await interaction.response.send_message("Недостаточно прав.", ephemeral=True)
                     return
                 row = get_ticket(ticket_id)
@@ -1072,7 +1162,7 @@ class AdminThreadView(discord.ui.View):
                 super().__init__(label="💬 Ответить", style=discord.ButtonStyle.primary)
 
             async def callback(self, interaction: discord.Interaction) -> None:
-                if not is_admin(int(interaction.user.id)):
+                if not is_support_member(interaction.user, interaction.guild):
                     await interaction.response.send_message("Недостаточно прав.", ephemeral=True)
                     return
                 await interaction.response.send_modal(AdminReplyModal(ticket_id))
@@ -1087,7 +1177,7 @@ class AdminThreadView(discord.ui.View):
                 super().__init__(label="🔒 Закрыть", style=discord.ButtonStyle.danger)
 
             async def callback(self, interaction: discord.Interaction) -> None:
-                if not is_admin(int(interaction.user.id)):
+                if not is_support_member(interaction.user, interaction.guild):
                     await interaction.response.send_message("Недостаточно прав.", ephemeral=True)
                     return
                 row = get_ticket(ticket_id)
@@ -1131,7 +1221,7 @@ class GuildTicketView(discord.ui.View):
                 member = guild.get_member(int(ticket["user_id"]))
                 if member is not None:
                     await channel.set_permissions(member, view_channel=False, send_messages=False)
-                archive = guild.get_channel(int(config["archive_category_id"])) if config and config.get("archive_category_id") else None
+                archive = await ensure_ticket_category(guild, "archive")
                 new_name = channel.name if channel.name.startswith("closed-") else f"closed-{channel.name}"[:100]
                 await channel.edit(category=archive, name=new_name[:100], reason="Обращение закрыто")
                 await channel.send(embed=discord.Embed(title=f"🔒 Обращение #{self.ticket_id} закрыто", description=f"Закрыл: {interaction.user.mention}\nКанал перенесён в архив.", color=0x555555))
@@ -1216,7 +1306,7 @@ class AdminTicketsSelect(discord.ui.Select):
         super().__init__(placeholder="Открыть обращение", options=options)
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_admin(int(interaction.user.id)):
+        if not is_support_member(interaction.user, interaction.guild):
             await interaction.response.send_message("Недостаточно прав.", ephemeral=True)
             return
         ticket_id = int(self.values[0])
@@ -1238,33 +1328,52 @@ class AdminTicketsView(discord.ui.View):
 class SupportPanelView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
+        self.add_item(discord.ui.Button(
+            label="Скачать лаунчер",
+            url=INSTALLER_URL,
+            style=discord.ButtonStyle.link,
+            row=1,
+        ))
 
-    @discord.ui.button(label="❓ Частые вопросы", style=discord.ButtonStyle.secondary, custom_id="support_panel_faq")
+    @discord.ui.button(label="Частые вопросы", style=discord.ButtonStyle.secondary, custom_id="support_panel_faq")
     async def faq(self, interaction: discord.Interaction, _button: discord.ui.Button) -> None:
-        await interaction.response.send_message(embed=faq_menu_embed(), view=FaqCategoriesView(), ephemeral=True)
+        if interaction.guild is None and interaction.message is not None:
+            await interaction.response.edit_message(embed=faq_menu_embed(), view=FaqCategoriesView())
+        else:
+            await interaction.response.send_message(embed=faq_menu_embed(), view=FaqCategoriesView(), ephemeral=True)
 
-    @discord.ui.button(label="✉️ Написать в поддержку", style=discord.ButtonStyle.primary, custom_id="support_panel_new")
+    @discord.ui.button(label="Создать обращение", style=discord.ButtonStyle.primary, custom_id="support_panel_new")
     async def new_ticket(self, interaction: discord.Interaction, _button: discord.ui.Button) -> None:
-        embed = discord.Embed(title="✉️ Новое обращение", description="Выберите тему вопроса — так администратор быстрее сориентируется:", color=COLOR)
-        await interaction.response.send_message(embed=embed, view=TicketCategoryView(), ephemeral=True)
+        embed = discord.Embed(title="Новое обращение", description="Выберите тему вопроса — так поддержка быстрее сориентируется:", color=COLOR)
+        if interaction.guild is None and interaction.message is not None:
+            await interaction.response.edit_message(embed=embed, view=TicketCategoryView())
+        else:
+            await interaction.response.send_message(embed=embed, view=TicketCategoryView(), ephemeral=True)
 
-    @discord.ui.button(label="📋 Мои обращения", style=discord.ButtonStyle.secondary, custom_id="support_panel_list")
+    @discord.ui.button(label="Мои обращения", style=discord.ButtonStyle.secondary, custom_id="support_panel_list")
     async def my_tickets(self, interaction: discord.Interaction, _button: discord.ui.Button) -> None:
-        await show_my_tickets(interaction)
+        await show_my_tickets(interaction, use_edit=interaction.guild is None and interaction.message is not None)
 
 
-async def show_my_tickets(interaction: discord.Interaction) -> None:
+async def show_my_tickets(interaction: discord.Interaction, *, use_edit: bool = False) -> None:
     rows = get_user_tickets(int(interaction.user.id))
+    ephemeral = interaction.guild is not None
     if not rows:
-        embed = discord.Embed(title="📋 Мои обращения", description="У вас пока нет обращений.", color=COLOR)
-        await interaction.response.send_message(embed=embed, view=TicketCategoryView(), ephemeral=True)
+        embed = discord.Embed(title="Мои обращения", description="У вас пока нет обращений.", color=COLOR)
+        if use_edit and interaction.message is not None:
+            await interaction.response.edit_message(embed=embed, view=TicketCategoryView())
+        else:
+            await interaction.response.send_message(embed=embed, view=TicketCategoryView(), ephemeral=ephemeral)
         return
     embed = discord.Embed(
-        title="📋 Мои обращения",
+        title="Мои обращения",
         description=f"Всего обращений: **{len(rows)}**\nВыберите обращение в списке, чтобы открыть переписку.",
         color=COLOR,
     )
-    await interaction.response.send_message(embed=embed, view=UserTicketsView(rows), ephemeral=True)
+    if use_edit and interaction.message is not None:
+        await interaction.response.edit_message(embed=embed, view=UserTicketsView(rows))
+    else:
+        await interaction.response.send_message(embed=embed, view=UserTicketsView(rows), ephemeral=ephemeral)
 
 
 async def notify_admin_new_ticket(ticket: sqlite3.Row | None) -> None:
@@ -1338,7 +1447,7 @@ async def send_closed_to_user(ticket: sqlite3.Row) -> None:
             user = None
     if user is not None:
         try:
-            await user.send(embed=embed)
+            await user.send(embed=embed, view=SupportPanelView())
             return
         except Exception:  # noqa: BLE001
             pass
@@ -1422,7 +1531,10 @@ async def create_temp_voice_room(member: discord.Member, gateway: discord.VoiceC
     guild = member.guild
     overwrites: dict[Any, discord.PermissionOverwrite] = {
         guild.default_role: discord.PermissionOverwrite(view_channel=True, connect=True, speak=True),
-        member: discord.PermissionOverwrite(view_channel=True, connect=True, speak=True),
+        member: discord.PermissionOverwrite(
+            view_channel=True, connect=True, speak=True,
+            manage_channels=True,
+        ),
     }
     me = guild.me
     if me is not None:
@@ -1515,75 +1627,116 @@ async def on_voice_state_update(member: discord.Member, before: discord.VoiceSta
 async def setup_hook() -> None:
     bot.add_view(SupportPanelView())
     await bot.tree.sync()
-    print("[discord] Глобальные команды синхронизированы", flush=True)
+    print("[discord] Глобальные команды синхронизированы (DM + user install)", flush=True)
     if GUILD_ID:
         guild = discord.Object(id=GUILD_ID)
-        bot.tree.copy_global_to(guild=guild)
+        bot.tree.clear_commands(guild=guild)
         await bot.tree.sync(guild=guild)
-        print(f"[discord] Команды также синхронизированы для сервера {GUILD_ID}", flush=True)
+        print(f"[discord] Старые серверные команды очищены для {GUILD_ID}", flush=True)
 
 
 bot.setup_hook = setup_hook
 
 
-@bot.tree.command(name="support", description="Открыть меню поддержки Мини-Лаунчера")
+async def _send_dm_panel(interaction: discord.Interaction) -> None:
+    await interaction.response.send_message(
+        embed=panel_embed(),
+        view=SupportPanelView(),
+        ephemeral=interaction.guild is not None,
+    )
+
+
+@bot.tree.command(name="start", description="Открыть меню поддержки MiniLauncher")
+@allow_dm_and_user_install
+async def start_command(interaction: discord.Interaction) -> None:
+    await _send_dm_panel(interaction)
+
+
+@bot.tree.command(name="support", description="Открыть меню поддержки MiniLauncher")
+@allow_dm_and_user_install
 async def support_command(interaction: discord.Interaction) -> None:
-    if interaction.guild is not None:
-        config = get_guild_config(interaction.guild.id)
-        if not config or not config.get("support_channel_id"):
-            is_manager = is_admin(int(interaction.user.id)) or interaction.user.guild_permissions.administrator
-            hint = "Администратор ещё не настроил поддержку на этом сервере. Нужно выполнить `/setup`."
-            if is_manager:
-                hint += " Вы можете выполнить `/setup` сами."
-            await interaction.response.send_message(hint, ephemeral=True)
-            return
-        await interaction.response.send_message(embed=server_panel_embed(), view=SupportPanelView(), ephemeral=True)
-        return
-    await interaction.response.send_message(embed=panel_embed(), view=SupportPanelView())
+    await _send_dm_panel(interaction)
 
 
-@bot.tree.command(name="setup", description="Настроить сервер поддержки (администратор)")
-async def setup_command(interaction: discord.Interaction) -> None:
-    if interaction.guild is None:
-        await interaction.response.send_message("Команда работает только на сервере.", ephemeral=True)
-        return
-    if not (is_admin(int(interaction.user.id)) or interaction.user.guild_permissions.administrator):
-        await interaction.response.send_message("Недостаточно прав.", ephemeral=True)
-        return
-    await interaction.response.defer(ephemeral=True, thinking=True)
-    member = interaction.user if isinstance(interaction.user, discord.Member) else interaction.guild.get_member(int(interaction.user.id))
-    if member is None:
-        await interaction.followup.send("Не удалось определить ваш профиль на сервере.", ephemeral=True)
-        return
-    try:
-        result = await setup_guild(interaction.guild, member)
-    except Exception as exc:  # noqa: BLE001
-        await interaction.followup.send(f"Не удалось настроить сервер: {type(exc).__name__}: {exc}"[:1800], ephemeral=True)
-        return
+@bot.tree.command(name="help", description="Помощь по командам и возможностям бота")
+@allow_dm_and_user_install
+async def help_command(interaction: discord.Interaction) -> None:
     embed = discord.Embed(
-        title="✅ Сервер поддержки настроен",
+        title="Помощь",
         description=(
-            f"Канал поддержки: {result['support_channel'].mention}\n"
-            f"Правила: {result['rules_channel'].mention}\n"
-            f"Категория обращений: **{result['tickets_category'].name}**\n"
-            f"Архив: **{result['archive_category'].name}**\n"
-            f"Логи: {result['log_channel'].mention}"
+            "Бот поддержки **МиниЛаунчера** работает в личных сообщениях.\n\n"
+            "`/start` или `/support` — главное меню\n"
+            "`/faq` — частые вопросы\n"
+            "`/download` — установщик лаунчера\n"
+            "`/bug` — создать обращение\n"
+            "`/status` — мои обращения\n\n"
+            "Для администратора: `/tickets`, `/answer`, `/close`."
         ),
-        color=COLOR_OK,
+        color=COLOR,
     )
-    if result["staff_role"] is not None:
-        embed.add_field(name="Роль поддержки", value=result["staff_role"].mention, inline=False)
-    embed.add_field(
-        name="Что дальше",
-        value="Панель уже отправлена в канал поддержки. Пользователи нажимают «Создать обращение» — бот открывает приватный канал для переписки.",
-        inline=False,
+    await interaction.response.send_message(
+        embed=embed,
+        view=SupportPanelView(),
+        ephemeral=interaction.guild is not None,
     )
-    await interaction.followup.send(embed=embed, ephemeral=True)
+
+
+@bot.tree.command(name="faq", description="Частые вопросы о МиниЛаунчере")
+@allow_dm_and_user_install
+async def faq_command(interaction: discord.Interaction) -> None:
+    await interaction.response.send_message(
+        embed=faq_menu_embed(),
+        view=FaqCategoriesView(),
+        ephemeral=interaction.guild is not None,
+    )
+
+
+@bot.tree.command(name="download", description="Скачать установщик MiniLauncher")
+@allow_dm_and_user_install
+async def download_command(interaction: discord.Interaction) -> None:
+    embed = discord.Embed(
+        title="Установщик MiniLauncher",
+        description=f"Скачайте установщик по кнопке ниже.\n\n{INSTALLER_URL}",
+        color=COLOR,
+    )
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Button(
+        label="Скачать установщик",
+        url=INSTALLER_URL,
+        style=discord.ButtonStyle.link,
+    ))
+    await interaction.response.send_message(
+        embed=embed,
+        view=view,
+        ephemeral=interaction.guild is not None,
+    )
+
+
+@bot.tree.command(name="bug", description="Создать обращение в поддержку")
+@allow_dm_and_user_install
+async def bug_command(interaction: discord.Interaction) -> None:
+    embed = discord.Embed(
+        title="Новое обращение",
+        description="Выберите тему вопроса — так поддержка быстрее сориентируется:",
+        color=COLOR,
+    )
+    await interaction.response.send_message(
+        embed=embed,
+        view=TicketCategoryView(),
+        ephemeral=interaction.guild is not None,
+    )
+
+
+@bot.tree.command(name="status", description="Мои обращения в поддержку")
+@allow_dm_and_user_install
+async def status_command(interaction: discord.Interaction) -> None:
+    await show_my_tickets(interaction)
 
 
 @bot.tree.command(name="tickets", description="Последние обращения (администратор)")
+@allow_dm_and_user_install
 async def tickets_command(interaction: discord.Interaction) -> None:
-    if not is_admin(int(interaction.user.id)):
+    if not is_support_member(interaction.user, interaction.guild):
         await interaction.response.send_message("Недостаточно прав.", ephemeral=True)
         return
     rows = get_recent_tickets(25)
@@ -1619,9 +1772,10 @@ async def tickets_command(interaction: discord.Interaction) -> None:
 
 
 @bot.tree.command(name="answer", description="Ответить на обращение (администратор)")
+@allow_dm_and_user_install
 @app_commands.describe(ticket_id="Номер обращения", text="Текст ответа")
 async def answer_command(interaction: discord.Interaction, ticket_id: int, text: str) -> None:
-    if not is_admin(int(interaction.user.id)):
+    if not is_support_member(interaction.user, interaction.guild):
         await interaction.response.send_message("Недостаточно прав.", ephemeral=True)
         return
     ticket = get_ticket(ticket_id)
@@ -1644,9 +1798,10 @@ async def answer_command(interaction: discord.Interaction, ticket_id: int, text:
 
 
 @bot.tree.command(name="close", description="Закрыть обращение (администратор)")
+@allow_dm_and_user_install
 @app_commands.describe(ticket_id="Номер обращения")
 async def close_command(interaction: discord.Interaction, ticket_id: int) -> None:
-    if not is_admin(int(interaction.user.id)):
+    if not is_support_member(interaction.user, interaction.guild):
         await interaction.response.send_message("Недостаточно прав.", ephemeral=True)
         return
     ticket = get_ticket(ticket_id)
