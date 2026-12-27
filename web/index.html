@@ -52,7 +52,7 @@
     <div class="brand">
       <img class="brand-logo" src="assets/icon.png" alt="">
       <div class="brand-text"><b>мини</b><span>лаунчер</span></div>
-      <span class="brand-ver">3.13.11</span>
+      <span class="brand-ver">3.13.12</span>
     </div>
 
     <button class="profile-row" id="profileCard" type="button" title="Изменить офлайн-никнейм">
@@ -73,7 +73,7 @@
     </nav>
 
     <div class="side-bottom">
-      <div class="side-foot"><span>v3.13.11</span><span id="footSize">—</span></div>
+      <div class="side-foot"><span>v3.13.12</span><span id="footSize">—</span></div>
       <button type="button" class="side-donate-btn" id="btnDonate" title="Автору на кофе" aria-label="Автору на кофе">
         <svg class="ic" aria-hidden="true"><use href="#i-coffee"></use></svg><span>Автору на кофе</span>
       </button>
@@ -343,7 +343,7 @@
           </div>
 
           <div class="panel settings-card settings-wide" id="appUpdateCard">
-            <div class="panel-head"><div><h3>Обновления лаунчера</h3><p>Проверка новой версии и обновление по кнопке</p></div><span class="badge" id="appUpdateBadge">3.13.11</span></div>
+            <div class="panel-head"><div><h3>Обновления лаунчера</h3><p>Проверка новой версии и обновление по кнопке</p></div><span class="badge" id="appUpdateBadge">3.13.12</span></div>
             <div class="update-row">
               <div class="inline-status" id="appUpdateStatus">—</div>
               <div class="update-actions"><button type="button" class="btn btn-secondary btn-sm" id="btnCheckUpdate"><svg class="ic"><use href="#i-refresh"></use></svg><span>Проверить обновления</span></button><button type="button" class="btn btn-primary btn-sm hidden" id="btnInstallUpdate"><svg class="ic"><use href="#i-download"></use></svg><span>Скачать и обновить</span></button></div>
@@ -354,7 +354,7 @@
 
           <div class="panel settings-card settings-wide">
             <div class="about-row">
-              <div class="about-brand"><img src="assets/icon.png" alt=""><div><b>Мини-Лаунчер <span id="aboutVersion">3.13.11</span></b><small id="aboutSize">—</small><small id="aboutData" class="mono">—</small></div></div>
+              <div class="about-brand"><img src="assets/icon.png" alt=""><div><b>Мини-Лаунчер <span id="aboutVersion">3.13.12</span></b><small id="aboutSize">—</small><small id="aboutData" class="mono">—</small></div></div>
               <button type="button" class="btn btn-secondary btn-sm" id="btnOpenData"><svg class="ic"><use href="#i-folder-open"></use></svg><span>Папка данных</span></button>
             </div>
           </div>
@@ -407,6 +407,10 @@
 
       <!-- ===== СЕРВЕРЫ ===== -->
       <section class="page" id="page-servers">
+        <div class="note-line" style="margin: 0 0 10px">
+          <svg class="ic"><use href="#i-info"></use></svg>
+          <span><b>Локальный сервер на этом ПК.</b> Это не готовый хостинг: сервер работает, пока включён компьютер. Друзья подключаются по локальной сети, Radmin VPN или через отдельно настроенный проброс порта.</span>
+        </div>
         <div class="sv-top">
           <div class="sv-list" id="srvList"></div>
           <button type="button" class="btn btn-primary btn-sm sv-new-btn" id="btnSrvNew"><svg class="ic"><use href="#i-plus"></use></svg><span>Новый сервер</span></button>
@@ -414,8 +418,8 @@
         <div id="srvEmpty" class="panel sv-empty hidden">
           <div class="sv-empty-art"><img src="assets/block.png" alt=""></div>
           <div>
-            <h2>Создайте первый сервер</h2>
-            <p>Сервер живёт отдельно от игровых инстансов: своя версия, загрузчик, моды, ресурспаки, игроки и консоль. Серверов может быть сколько угодно.</p>
+            <h2>Создайте первый локальный сервер</h2>
+            <p>Сервер запускается на этом компьютере: своя версия, загрузчик, моды, ресурспаки, игроки и консоль. Это не публичный хостинг — пока сервер работает, ПК должен быть включён, а друзьям нужна общая локальная сеть или Radmin VPN.</p>
             <button type="button" class="btn btn-primary btn-sm" id="btnSrvEmptyNew"><svg class="ic"><use href="#i-plus"></use></svg><span>Новый сервер</span></button>
           </div>
         </div>
@@ -457,7 +461,7 @@
                   <button type="button" class="btn btn-danger btn-sm hidden" id="btnSrvStop"><svg class="ic"><use href="#i-stop"></use></svg><span>Остановить</span></button>
                 </div>
                 <div id="srvMsg" class="inline-status"></div>
-                <div class="note-line"><svg class="ic"><use href="#i-info"></use></svg><span id="srvNote">Сервер хранится в отдельной папке <code>servers\&lt;id&gt;\server</code>. Сначала нажмите «Подготовить», затем «Запустить».</span></div>
+                <div class="note-line"><svg class="ic"><use href="#i-info"></use></svg><span id="srvNote">Сервер хранится в отдельной папке <code>servers\&lt;id&gt;\server</code> и работает локально на этом ПК. Сначала нажмите «Подготовить», затем «Запустить».</span></div>
               </div>
               <div class="panel sv-card">
                 <div class="panel-head"><div><h3>Подключение для друзей</h3><p id="srvAddrStatus">—</p></div><span class="sv-dot" id="srvDot"></span></div>
@@ -466,7 +470,7 @@
                   <button type="button" class="btn btn-secondary btn-sm" id="btnSrvCopy">Копировать адрес</button>
                   <button type="button" class="btn btn-secondary btn-sm" id="btnSrvInvite">Копировать приглашение</button>
                 </div>
-                <div class="note-line"><svg class="ic"><use href="#i-info"></use></svg><span id="srvAddrNote">Друзья подключаются по Radmin VPN: у всех должен быть установлен Radmin VPN и открыт доступ к сети. Адрес 26.x.x.x показывается первым.</span></div>
+                <div class="note-line"><svg class="ic"><use href="#i-info"></use></svg><span id="srvAddrNote">Сервер не имеет публичного адреса. Друзья могут зайти в вашей локальной сети или через Radmin VPN; для игры через интернет нужна отдельная настройка — Radmin VPN или проброс порта на роутере.</span></div>
               </div>
             </div>
             <div class="panel sv-log-panel">
@@ -487,7 +491,7 @@
 
           <div class="sv-panel hidden" data-srv-panel="console">
             <div class="panel sv-console-card">
-              <div class="panel-head"><div><h3>RCON-консоль</h3><p>Команды выполняются от имени сервера. Работает, пока сервер запущен.</p></div><span class="badge line" id="srvRconBadge">не подключено</span></div>
+              <div class="panel-head"><div><h3>RCON-консоль</h3><p>Команды выполняются от имени сервера. Консоль работает, пока сервер запущен на этом ПК.</p></div><span class="badge line" id="srvRconBadge">не подключено</span></div>
               <div class="sv-quick" id="srvQuickCmds">
                 <button type="button" class="btn btn-secondary btn-xs" data-srv-cmd="list">list</button>
                 <button type="button" class="btn btn-secondary btn-xs" data-srv-cmd="save-all">save-all</button>

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Мини-Лаунчер — лёгкий лаунчер Minecraft для Windows</title>
-  <meta name="description" content="Мини-Лаунчер — компактный лаунчер Minecraft для Windows: инстансы, каталог модов, скины Ely.by, серверы, шесть тем и официальный вход Microsoft.">
+  <meta name="description" content="Мини-Лаунчер — компактный лаунчер Minecraft для Windows: инстансы, каталог модов, скины Ely.by, локальные серверы, шесть тем и официальный вход Microsoft.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -28,12 +28,12 @@
       <div class="hero-copy">
         <div class="eyebrow">Minecraft Java Edition · Windows 10/11</div>
         <h1>Лаунчер, в котором всё <span>на своих местах</span></h1>
-        <p class="lead">Отдельные инстансы, моды и шейдеры из каталога, скины Ely.by, серверы и шесть тем оформления. Без консольных окон и лишних движений — запуск в один клик.</p>
+        <p class="lead">Отдельные инстансы, моды и шейдеры из каталога, скины Ely.by, локальные серверы и шесть тем оформления. Без консольных окон и лишних движений — запуск в один клик.</p>
         <div class="hero-actions">
           <a class="btn btn-primary btn-lg" id="hero-download" href="#" target="_blank" rel="noopener">Скачать установщик</a>
           <a class="btn btn-secondary btn-lg" id="hero-support" href="#" target="_blank" rel="noopener">Задать вопрос в поддержку</a>
         </div>
-        <div class="hero-note">Версия <b id="version-label">3.13.11</b> · установщик для Windows 10/11 · <a id="portable-download" href="#" target="_blank" rel="noopener">портативная версия</a></div>
+        <div class="hero-note">Версия <b id="version-label">3.13.12</b> · установщик для Windows 10/11 · <a id="portable-download" href="#" target="_blank" rel="noopener">портативная версия</a></div>
       </div>
       <div class="hero-shot">
         <img src="assets/cream.png" alt="Интерфейс Мини-Лаунчера в светлой теме">
@@ -56,7 +56,7 @@
         <article class="card"><div class="ico">⇩</div><h3>Очередь установки</h3><p>Можно ставить несколько модов, ресурспаков и шейдеров подряд — задачи встают в очередь и выполняются по одной для выбранного инстанса.</p></article>
         <article class="card"><div class="ico">↻</div><h3>Автообновление</h3><p>Лаунчер проверяет latest.json, сообщает о новой версии и по кнопке скачивает EXE, сверяет SHA-256 и перезапускается.</p></article>
         <article class="card"><div class="ico">▤</div><h3>Установщик и удаление</h3><p>Обычная установка в папку пользователя без прав администратора, ярлыки в «Пуске» и на рабочем столе, удаление через «Приложения и возможности».</p></article>
-        <article class="card"><div class="ico">⌂</div><h3>Серверы</h3><p>Создание и управление ванильными серверами, настройки, бекапы, модерация игроков и консоль.</p></article>
+        <article class="card"><div class="ico">⌂</div><h3>Локальные серверы</h3><p>Подготовка и запуск сервера Minecraft на своём ПК: настройки, RCON, бекапы и модерация. Это не хостинг — друзья подключаются по локальной сети или Radmin VPN, пока компьютер включён.</p></article>
         <article class="card"><div class="ico">✓</div><h3>Вход Microsoft</h3><p>Официальный вход для лицензионного Minecraft Java Edition. Пароль вводится только на сайте Microsoft.</p></article>
       </div>
     </div>
@@ -80,18 +80,18 @@
   <section class="section" id="server">
     <div class="wrap split">
       <div>
-        <span class="eyebrow">Игра с друзьями</span>
-        <h2>Сервер без белого IP</h2>
-        <p>Не нужны Radmin VPN или Playit.gg. Для компании друзей подойдёт Tailscale, для публичного сервера — недорогой VPS с Java 21 и ванильным server.jar. Подробная инструкция уже в комплекте.</p>
+        <span class="eyebrow">Локальный сервер на вашем ПК</span>
+        <h2>Сервер без готового хостинга</h2>
+        <p>Мини-Лаунчер помогает подготовить и запустить сервер Minecraft на вашем компьютере: настройки, моды и ресурспаки, RCON, игроки и бекапы. Это не облачный хостинг и не сервер 24/7: пока компьютер выключен, сервер не работает.</p>
         <ul class="checklist">
-          <li>Tailscale — приватная сеть, клиент нужен каждому участнику</li>
-          <li>VPS — публичный адрес и работа 24/7</li>
-          <li>Свой туннель через VPS — если сервер остаётся дома</li>
+          <li><b>Локальная сеть</b> — друзья подключаются по вашему IP в том же Wi‑Fi или роутере</li>
+          <li><b>Radmin VPN</b> — отдельная программа для всех участников; лаунчер показывает адрес 26.x.x.x</li>
+          <li><b>Через интернет</b> — нужен Radmin VPN или отдельно настроенный проброс порта на роутере</li>
         </ul>
       </div>
       <div class="panel-cta">
-        <h3>Нужна помощь с сервером?</h3>
-        <p>Напишите в поддержку — подскажем, какой вариант подходит именно вам.</p>
+        <h3>Что важно знать</h3>
+        <p>Публичного адреса и работы 24/7 нет: сервер живёт на вашем ПК, пока он включён. Для игры с друзьями из интернета нужна отдельная сеть или проброс порта — лаунчер не делает это автоматически.</p>
         <a class="btn btn-primary" id="server-support" href="#" target="_blank" rel="noopener">Спросить в поддержке</a>
       </div>
     </div>
@@ -101,7 +101,8 @@
     <div class="wrap">
       <div class="section-head"><span class="eyebrow">Коротко о важном</span><h2>Частые вопросы</h2></div>
       <div class="faq">
-        <details open><summary>Нужна ли лицензия Minecraft?</summary><p>Для игры на серверах с online-mode=true — да, и для этого есть официальный вход Microsoft. Офлайн-профиль остаётся для одиночной игры и серверов с online-mode=false.</p></details>
+        <details open><summary>Серверы хостятся в облаке?</summary><p>Нет. Лаунчер запускает сервер на вашем компьютере. Пока ПК выключен, сервер недоступен; для игры с друзьями нужна общая локальная сеть, Radmin VPN или отдельно настроенный проброс порта.</p></details>
+        <details><summary>Нужна ли лицензия Minecraft?</summary><p>Для игры на серверах с online-mode=true — да, и для этого есть официальный вход Microsoft. Офлайн-профиль остаётся для одиночной игры и серверов с online-mode=false.</p></details>
         <details><summary>Лаунчер просит пароль Microsoft?</summary><p>Нет. Вход выполняется на официальном сайте Microsoft по коду, а лаунчер получает только токен. Никогда не вводите пароль Microsoft в сторонних окнах и не отправляйте коды поддержке.</p></details>
         <details><summary>Где хранятся инстансы и миры?</summary><p>В папке %APPDATA%\MiniLauncher. Обновление EXE и переустановка не удаляют инстансы, настройки и миры. При удалении программы деинсталлятор спросит, удалять ли эти данные — по умолчанию они сохраняются.</p></details>
         <details><summary>Как установить и удалить лаунчер?</summary><p>Скачайте установщик и запустите его — он поставит программу в папку пользователя без прав администратора и создаст ярлыки. Удалить лаунчер можно через «Параметры → Приложения → Установленные приложения» или ярлык деинсталлятора в папке установки. Портативная версия работает без установки.</p></details>
@@ -119,7 +120,7 @@
         <a class="btn btn-primary btn-lg" id="bottom-download" href="#" target="_blank" rel="noopener">Скачать установщик</a>
         <a class="btn btn-secondary btn-lg" id="bottom-support" href="#" target="_blank" rel="noopener">Поддержка</a>
       </div>
-      <small>Windows 10/11 · WebView2 · установщик или портативный EXE · версия <span id="version-label-2">3.13.11</span></small>
+      <small>Windows 10/11 · WebView2 · установщик или портативный EXE · версия <span id="version-label-2">3.13.12</span></small>
     </div>
   </section>
 </main>

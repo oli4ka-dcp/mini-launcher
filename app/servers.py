@@ -554,7 +554,7 @@ class ServerService:
             "mods_count": sum(1 for x in items.values() if isinstance(x, dict) and x.get("kind") == "mods"),
             "resourcepacks_count": sum(1 for x in items.values() if isinstance(x, dict) and x.get("kind") == "resourcepacks"),
             "created_at": float(cfg.get("created_at") or 0),
-            "note": "Fabric-сервер загружает моды из папки server\\mods. Ресурспак раздаётся друзьям, пока открыт лаунчер." if kind == "fabric" else "Vanilla-сервер: моды не загружаются, ресурспаки и администрирование доступны.",
+            "note": "Локальный Fabric-сервер загружает моды из папки server\\mods. Ресурспак раздаётся друзьям, пока открыт лаунчер; сервер работает, пока включён этот ПК." if kind == "fabric" else "Локальный Vanilla-сервер: моды не загружаются, ресурспаки и администрирование доступны. Сервер работает, пока включён этот ПК.",
         }
 
     # ------------------------------------------------------------------ prepare

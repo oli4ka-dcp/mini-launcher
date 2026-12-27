@@ -49,14 +49,16 @@ async function svCopy(text, okMessage) {
 
 function svInviteText(s) {
   const lines = [
-    'Заходи на мой сервер Minecraft!',
+    'Заходи на мой локальный сервер Minecraft!',
     `Сервер: ${s.name}`,
     `Адрес: ${s.connect_address || '—'}`,
     `Версия: ${s.mc_version} · ${s.kind_label}`,
+    'Сервер работает, пока включён мой ПК и лаунчер держит его запущенным.',
   ];
   if (s.kind_label === 'Fabric') lines.push('Нужен Fabric той же версии; моды сервера подгружаются с сервера.');
-  if (s.active_resourcepack) lines.push(`Ресурспак: ${s.active_resourcepack} (скачается автоматически при входе).`);
-  lines.push('Подключение через Radmin VPN — установи Radmin VPN и войди в сеть.');
+  if (s.active_resourcepack) lines.push(`Ресурспак: ${s.active_resourcepack} (скачается автоматически при входе, пока открыт лаунчер).`);
+  if (s.radmin_found) lines.push('Подключение через Radmin VPN — установи Radmin VPN и войди в ту же сеть.');
+  else lines.push('Подключение по локальной сети или через Radmin VPN; из интернета нужен Radmin VPN или проброс порта.');
   return lines.join('\n');
 }
 
@@ -123,12 +125,12 @@ function svFillOverview() {
   const dot = $('srvDot'); if (dot) dot.className = `sv-dot ${s.running ? 'running' : s.prepared ? 'ready' : 'idle'}`;
   const addr = $('srvAddress'); if (addr) addr.textContent = s.connect_address || '—';
   const addrStatus = $('srvAddrStatus');
-  if (addrStatus) addrStatus.textContent = s.running ? `Сервер запущен на порту ${s.port}` : s.prepared ? 'Подготовлен, можно запускать' : 'Сначала подготовьте сервер';
+  if (addrStatus) addrStatus.textContent = s.running ? `Работает локально на порту ${s.port} · пока включён ПК` : s.prepared ? 'Подготовлен — можно запускать на этом ПК' : 'Сначала подготовьте сервер';
   const addrNote = $('srvAddrNote');
   if (addrNote) {
-    if (!s.connect_host) addrNote.textContent = 'Сетевой адрес не найден. Проверьте подключение Radmin VPN.';
-    else if (!s.radmin_found) addrNote.textContent = `Radmin VPN сейчас не обнаружен — показан локальный IP ${s.connect_host}. Включите Radmin VPN и обновите страницу.`;
-    else addrNote.textContent = `Radmin VPN: ${s.connect_host}:${s.port}. Отправьте другу приглашение — он должен быть в той же сети Radmin.`;
+    if (!s.connect_host) addrNote.textContent = 'Локальный сетевой адрес не найден. Включите локальную сеть или Radmin VPN и обновите страницу.';
+    else if (!s.radmin_found) addrNote.textContent = `Radmin VPN не обнаружен — показан локальный IP ${s.connect_host}. Он работает только в вашей сети; для игры через интернет установите Radmin VPN или настройте проброс порта на роутере.`;
+    else addrNote.textContent = `Адрес Radmin VPN: ${s.connect_host}:${s.port}. Друг должен быть в той же сети Radmin; это не публичный адрес. Сервер работает, пока включён этот ПК.`;
   }
   const disabled = SV.busy;
   if ($('btnSrvSave')) $('btnSrvSave').disabled = disabled || !s.id;
@@ -239,7 +241,7 @@ async function svOpenCreateModal() {
   if (!opts.length) preferred.forEach((x) => opts.push(x));
   const defaultVersion = opts.includes('1.21.11') ? '1.21.11' : opts[0];
   openModal(`<div class="overlay" data-overlay="1"><div class="modal" role="dialog" aria-modal="true" style="width:min(520px,95vw)">
-    <div class="modal-head"><div><h3>Новый сервер</h3><p>Отдельный сервер со своими модами, ресурспаками и игроками</p></div><button type="button" class="modal-close" data-close-modal>${icon('close')}</button></div>
+    <div class="modal-head"><div><h3>Новый локальный сервер</h3><p>Сервер на этом ПК со своими модами, ресурспаками и игроками</p></div><button type="button" class="modal-close" data-close-modal>${icon('close')}</button></div>
     <div class="modal-body">
       <div class="field"><label for="svNewName">Название</label><input type="text" id="svNewName" class="input" maxlength="48" placeholder="Например, Сервер для друзей"></div>
       <div class="sv-grid">
@@ -250,7 +252,7 @@ async function svOpenCreateModal() {
         <div class="field"><label for="svNewPort">Порт (пусто — подобрать)</label><input type="number" id="svNewPort" class="input" min="1024" max="65535" step="1" placeholder="авто"></div>
         <div class="field"><label for="svNewMemory">Память, МБ</label><input type="number" id="svNewMemory" class="input" min="512" max="32768" step="256" value="2048"></div>
       </div>
-      <div class="note-line">${icon('info')}<span>Fabric-сервер позволяет добавлять моды и ресурспаки из каталога. Пароль RCON и порт консоли лаунчер создаст сам.</span></div>
+      <div class="note-line">${icon('info')}<span>Сервер локальный: запускается на этом ПК, пока он включён, и не получает публичный адрес. Друзья заходят по локальной сети или Radmin VPN. Fabric-сервер позволяет добавлять моды и ресурспаки из каталога; пароль RCON и порт консоли лаунчер создаст сам.</span></div>
       <div id="svNewError" class="inline-status err"></div>
     </div>
     <div class="modal-foot"><button type="button" class="btn btn-secondary" data-close-modal>Отмена</button><button type="button" class="btn btn-primary" id="btnSvNewCreate">Создать сервер</button></div>
@@ -327,7 +329,7 @@ async function svPrepare() {
     const res = await callApi('prepare_server', id, { accept_eula: true, port: Number($('srvPort').value), memory_mb: Number($('srvMemory').value) });
     watchTask(res.task, {
       onUpdate: (t) => svSetMsg(t.message || 'Подготовка…'),
-      onDone: async () => { SV.busy = false; await svLoadList(); svSetMsg('Сервер подготовлен — можно запускать', 'ok'); toast('Сервер подготовлен', 'success'); },
+      onDone: async () => { SV.busy = false; await svLoadList(); svSetMsg('Локальный сервер подготовлен — можно запускать', 'ok'); toast('Локальный сервер подготовлен', 'success'); },
       onError: async (t) => { SV.busy = false; await svLoadList(); svSetMsg(t.error || 'Не удалось подготовить сервер', 'err'); },
       onCancel: async () => { SV.busy = false; await svLoadList(); svSetMsg('Подготовка отменена', 'warn'); },
     });
@@ -342,7 +344,7 @@ async function svStart() {
     const res = await callApi('start_server', id);
     watchTask(res.task, {
       onUpdate: (t) => svSetMsg(t.message || 'Запуск…'),
-      onDone: async () => { SV.busy = false; await svLoadList(); svSetMsg('Сервер запущен', 'ok'); toast('Сервер запущен', 'success'); if (SV.tab === 'players') await svLoadModeration(); },
+      onDone: async () => { SV.busy = false; await svLoadList(); svSetMsg('Локальный сервер запущен — пока включён этот ПК', 'ok'); toast('Локальный сервер запущен', 'success'); if (SV.tab === 'players') await svLoadModeration(); },
       onError: async (t) => { SV.busy = false; await svLoadList(); svSetMsg(t.error || 'Не удалось запустить сервер', 'err'); },
       onCancel: async () => { SV.busy = false; await svLoadList(); svSetMsg('Запуск отменён', 'warn'); },
     });
