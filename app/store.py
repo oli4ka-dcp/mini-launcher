@@ -22,8 +22,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "default_memory_mb": 2048,
     "java_path": "",
     "auto_download_java": True,
-    "keep_launcher_open": True,
     "minimize_on_launch": False,
+    "notifications_enabled": True,
     "auth_mode": "offline",
     "ms_client_id": "",
     "theme": "cream",
@@ -140,8 +140,13 @@ class Store:
             except (TypeError, ValueError):
                 merged["default_memory_mb"] = 2048
             merged["auto_download_java"] = bool(merged.get("auto_download_java", True))
-            merged["keep_launcher_open"] = bool(merged.get("keep_launcher_open", True))
-            merged["minimize_on_launch"] = bool(merged.get("minimize_on_launch", False))
+            # Старая настройка keep_launcher_open=False закрывала лаунчер после запуска.
+            # Теперь лаунчер не закрывается, а сворачивается и возвращается после выхода из игры.
+            if isinstance(raw, dict) and "keep_launcher_open" in raw and not bool(raw.get("keep_launcher_open", True)):
+                merged["minimize_on_launch"] = True
+            else:
+                merged["minimize_on_launch"] = bool(merged.get("minimize_on_launch", False))
+            merged["notifications_enabled"] = bool(merged.get("notifications_enabled", True))
             auth_mode = str(merged.get("auth_mode") or "offline").strip().lower()
             merged["auth_mode"] = auth_mode if auth_mode in ("offline", "microsoft") else "offline"
             merged["ms_client_id"] = str(merged.get("ms_client_id") or "").strip()[:120]
@@ -172,10 +177,10 @@ class Store:
                 current["java_path"] = str(patch.get("java_path") or "").strip()
             if "auto_download_java" in patch:
                 current["auto_download_java"] = bool(patch["auto_download_java"])
-            if "keep_launcher_open" in patch:
-                current["keep_launcher_open"] = bool(patch["keep_launcher_open"])
             if "minimize_on_launch" in patch:
                 current["minimize_on_launch"] = bool(patch["minimize_on_launch"])
+            if "notifications_enabled" in patch:
+                current["notifications_enabled"] = bool(patch["notifications_enabled"])
             if "auth_mode" in patch:
                 mode = str(patch.get("auth_mode") or "offline").strip().lower()
                 if mode in ("offline", "microsoft"):

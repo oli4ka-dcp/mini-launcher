@@ -155,8 +155,9 @@ function renderSettings() {
   $('setMemoryHint').textContent = `В системе ${ramGb} ГБ ОЗУ; комфортный максимум — около ${fmtNum(calcMaxMem())} МБ. Память можно переопределить для каждого инстанса отдельно.`;
   $('setJavaPath').value = S.settings.java_path || '';
   $('setAutoJava').checked = S.settings.auto_download_java !== false;
-  $('setKeepOpen').checked = S.settings.keep_launcher_open !== false;
-  $('setMinimize').checked = !!S.settings.minimize_on_launch;
+  $('setMinimizeOnLaunch').checked = !!S.settings.minimize_on_launch || S.settings.keep_launcher_open === false;
+  const notif = $('setNotifications');
+  if (notif) notif.checked = S.settings.notifications_enabled !== false;
   $('setCfKey').value = S.settings.cf_api_key || '';
   $('setCfProxy').value = S.settings.cf_proxy_url || '';
   const js = $('javaStatus');
@@ -500,16 +501,13 @@ function bindSettingsEvents() {
       default_memory_mb: clampNum(parseInt($('setMemory').value, 10) || 2048, 512, 32768),
       java_path: $('setJavaPath').value.trim(),
       auto_download_java: $('setAutoJava').checked,
-      keep_launcher_open: $('setKeepOpen').checked,
-      minimize_on_launch: $('setMinimize').checked,
+      minimize_on_launch: $('setMinimizeOnLaunch').checked,
+      notifications_enabled: $('setNotifications') ? $('setNotifications').checked : true,
       theme: normalizeTheme(S.theme || S.settings.theme || 'cream'),
       cf_api_key: $('setCfKey').value.trim(),
       cf_proxy_url: $('setCfProxy').value.trim(),
       update_url: $('setUpdateUrl') ? $('setUpdateUrl').value.trim() : '',
     };
-    if (!payload.keep_launcher_open && payload.minimize_on_launch) {
-      payload.minimize_on_launch = false;
-    }
     btn.disabled = true;
     const old = btn.innerHTML;
     btn.innerHTML = '<span class="spinner" style="width:13px;height:13px"></span><span>Сохранение…</span>';
@@ -518,7 +516,8 @@ function bindSettingsEvents() {
       S.settings = res.settings;
       applyTheme(S.settings.theme || normalizeTheme(S.theme || 'cream'));
       S.catalogInfo = Object.assign({}, S.catalogInfo, { using_proxy: !(S.settings.cf_api_key || ''), proxy_url: S.settings.cf_proxy_url || '' });
-      $('setMinimize').checked = !!S.settings.minimize_on_launch;
+      $('setMinimizeOnLaunch').checked = !!S.settings.minimize_on_launch;
+      if ($('setNotifications')) $('setNotifications').checked = S.settings.notifications_enabled !== false;
       $('setJavaPath').value = S.settings.java_path || '';
       $('setCfKey').value = S.settings.cf_api_key || '';
       $('setCfProxy').value = S.settings.cf_proxy_url || '';

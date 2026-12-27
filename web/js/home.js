@@ -160,12 +160,9 @@ async function playInstance(id) {
         await refreshState({ notify: true });
         updateHomeRuntime();
         if (S.page === 'instances') renderInstances();
-        const info = task.result || {};
-        toast(`Minecraft запущен без консоли · профиль ${info.username || profileName(inst)}`, 'success', 4200);
         const prefs = S.settings || {};
-        if (!prefs.keep_launcher_open) {
-          setTimeout(() => { callApi('close_window').catch(() => {}); }, 800);
-        } else if (prefs.minimize_on_launch) {
+        if (prefs.minimize_on_launch) {
+          S.launcherMinimizedForGame = true;
           setTimeout(() => { callApi('minimize_window').catch(() => {}); }, 350);
         }
       },

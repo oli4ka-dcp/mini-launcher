@@ -25,7 +25,7 @@ const S = {
   auth: { configured: false, account: null, pending: null }, msPollTimer: null, msLoginActive: false,
   running: {}, catalogInfo: { using_proxy: true },
   page: 'home', mcVersions: null, booted: false, stateBusy: false,
-  launching: new Set(), installing: new Set(), watches: new Map(), prevExit: {},
+  launching: new Set(), installing: new Set(), watches: new Map(), prevExit: {}, launcherMinimizedForGame: false,
   installedByKey: new Map(), installedLoadedFor: null,
   catalog: { source: 'modrinth', type: 'mod', query: '', sort: 'popular', category: '', categories: [], categoriesKey: '', offset: 0, total: 0, items: [], loading: false, loadingMore: false, loadMoreFailed: false, seq: 0, error: null, note: '', installedOnly: false },
   content: { data: null, tab: 'mods', loading: false },
@@ -159,6 +159,7 @@ async function rawApi(name, ...args) {
 
 /* ---------- уведомления ---------- */
 function toast(message, type = 'info', ms = 4200) {
+  if (type !== 'error' && S.settings && S.settings.notifications_enabled === false) return;
   const root = $('toastRoot');
   if (!root) return;
   const ic = type === 'success' ? 'check' : type === 'error' ? 'warning' : type === 'warn' ? 'warning' : 'info';
@@ -361,6 +362,10 @@ function applyState(res, opts = {}) {
   S.instances = newInstances;
   S.activeId = res.active_instance_id || '';
   S.running = newRunning;
+  if (!Object.keys(newRunning).length && S.launcherMinimizedForGame) {
+    S.launcherMinimizedForGame = false;
+    callApi('restore_window').catch(() => {});
+  }
   if (res.settings) S.settings = res.settings;
   if (res.auth) S.auth = res.auth;
   S.prevExit = {};

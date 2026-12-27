@@ -1797,7 +1797,8 @@ body { color: #2e190d; }
 /* Обновления лаунчера */
 .update-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .update-row .inline-status { flex: 1; min-width: 180px; margin: 0; }
-.update-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.update-actions { display: flex; align-items: center; gap: 0; flex-wrap: wrap; }
+.update-actions > .btn + .btn { margin-left: 14px; }
 .update-feed-details { margin-top: 10px; }
 .update-notes { font-size: 11.5px; line-height: 1.55; color: var(--text-2); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 9px; max-height: 220px; overflow-y: auto; }
 .update-meta { font-size: 10px; color: var(--muted); margin-bottom: 8px; }
@@ -1820,3 +1821,10 @@ body { color: #2e190d; }
 
 /* Бета-метка в навигации */
 .nav-beta { margin-left: auto; padding: 1px 5px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 8.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.4; }
+
+/* Выключатели в настройках */
+.switch-line { display: flex; align-items: flex-start; gap: 10px; margin: 10px 0; cursor: pointer; }
+.switch-line .switch { margin-top: 1px; }
+.switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.switch-text b { font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+.switch-text small { font-size: 10px; color: var(--muted); line-height: 1.35; }

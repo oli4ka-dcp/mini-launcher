@@ -223,6 +223,12 @@ class Api:
         return {"ok": True}
 
     @guard
+    def restore_window(self) -> dict[str, Any]:
+        if self._window is not None:
+            self._window.restore()
+        return {"ok": True}
+
+    @guard
     def close_window(self) -> dict[str, Any]:
         if self._window is not None:
             self._window.destroy()
