@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import base64
 import time
 from pathlib import Path
 from typing import Any
@@ -332,7 +333,9 @@ def main() -> None:
             {"type": 2, "style": 2, "label": "Мои обращения", "custom_id": "support_panel_list"},
         ],
     }]
-    upsert_card(support_ch, panel_embed["title"], {"embeds": [panel_embed], "components": panel_components})
+    cards_to_pin: list[tuple[str, str]] = []
+    panel_id = upsert_card(support_ch, panel_embed["title"], {"embeds": [panel_embed], "components": panel_components})
+    cards_to_pin.append((support_ch, panel_id))
 
     rules_embed = embed(
         "📌 Правила MiniLauncher",
@@ -345,7 +348,8 @@ def main() -> None:
         ],
         footer="MiniLauncher • правила",
     )
-    upsert_card(rules_ch, rules_embed["title"], {"embeds": [rules_embed]}, legacy_titles=("📌 Правила MiniLauncher Support",))
+    rules_id = upsert_card(rules_ch, rules_embed["title"], {"embeds": [rules_embed]}, legacy_titles=("📌 Правила MiniLauncher Support",))
+    cards_to_pin.append((rules_ch, rules_id))
 
     info_cards: list[tuple[str, dict[str, Any], tuple[str, ...]]] = [
         (news_ch, embed(
@@ -387,9 +391,28 @@ def main() -> None:
     ]
     for channel_id, card, legacy in info_cards:
         try:
-            upsert_card(channel_id, card["title"], {"embeds": [card]}, legacy_titles=legacy)
+            card_id = upsert_card(channel_id, card["title"], {"embeds": [card]}, legacy_titles=legacy)
+            if channel_id in {news_ch, guide_ch}:
+                cards_to_pin.append((channel_id, card_id))
         except Exception as exc:  # noqa: BLE001
             print(f"[warn] сообщение в канале {channel_id}: {exc}")
+
+    # Закрепляем ключевые карточки, если у бота есть право Pin Messages.
+    for channel_id, message_id in cards_to_pin:
+        try:
+            api("PUT", f"/channels/{channel_id}/pins/{message_id}", None, ok=(200, 201, 204))
+        except Exception as exc:  # noqa: BLE001
+            print(f"[warn] не удалось закрепить сообщение {message_id} в канале {channel_id}: {exc}")
+
+    # Иконка сервера устанавливается, если у бота есть Manage Server.
+    icon_path = BASE_DIR / "server-icon.png"
+    if icon_path.is_file():
+        encoded_icon = base64.b64encode(icon_path.read_bytes()).decode("ascii")
+        try:
+            api("PATCH", f"/guilds/{GUILD_ID}", {"icon": f"data:image/png;base64,{encoded_icon}"})
+            print("Иконка сервера: OK")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[warn] не удалось установить иконку сервера (нужно право Manage Server): {exc}")
 
     fresh = api("GET", f"/guilds/{GUILD_ID}/channels")
     cats = sorted([c for c in fresh if int(c["type"]) == 4], key=lambda c: int(c.get("position", 0)))
