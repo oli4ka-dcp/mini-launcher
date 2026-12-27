@@ -25,7 +25,7 @@ const S = {
   auth: { configured: false, account: null, pending: null }, msPollTimer: null, msLoginActive: false,
   running: {}, catalogInfo: { using_proxy: true },
   page: 'home', mcVersions: null, booted: false, stateBusy: false,
-  launching: new Set(), installing: new Set(), watches: new Map(), prevExit: {}, launcherMinimizedForGame: false,
+  launching: new Set(), installing: new Set(), watches: new Map(), prevExit: {}, launcherMinimizedForGame: false, taskDockCollapsed: false,
   installedByKey: new Map(), installedLoadedFor: null,
   catalog: { source: 'modrinth', type: 'mod', query: '', sort: 'popular', category: '', categories: [], categoriesKey: '', offset: 0, total: 0, items: [], loading: false, loadingMore: false, loadMoreFailed: false, seq: 0, error: null, note: '', installedOnly: false },
   content: { data: null, tab: 'mods', loading: false, category: 'all', sort: 'name', sortDir: 'asc' },
@@ -257,14 +257,43 @@ function renderTaskDock() {
     .filter((w) => w && w.task)
     .sort((a, b) => Number(a.task.created_at || 0) - Number(b.task.created_at || 0));
   if (!watches.length) {
+    S.taskDockCollapsed = false;
     dock.classList.add('hidden');
+    dock.classList.remove('collapsed');
     list.innerHTML = '';
+    const emptyToggle = $('taskDockToggle');
+    if (emptyToggle) { emptyToggle.title = 'Свернуть задачи'; emptyToggle.setAttribute('aria-label', 'Свернуть задачи'); emptyToggle.setAttribute('aria-expanded', 'true'); }
     return;
   }
   dock.classList.remove('hidden');
+  const collapsed = !!S.taskDockCollapsed;
+  dock.classList.toggle('collapsed', collapsed);
+  const toggleBtn = $('taskDockToggle');
+  if (toggleBtn) {
+    const toggleTitle = collapsed ? 'Развернуть задачи' : 'Свернуть задачи';
+    toggleBtn.title = toggleTitle;
+    toggleBtn.setAttribute('aria-label', toggleTitle);
+    toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
   const count = $('taskCount');
-  if (count) count.textContent = watches.length > 1 ? String(watches.length) : '';
-  list.innerHTML = watches.map(({ task: t }) => {
+  if (count) {
+    count.textContent = watches.length > 1 ? String(watches.length) : '';
+    count.style.display = watches.length > 1 ? '' : 'none';
+  }
+  const queued = watches.filter(({ task }) => task.status === 'queued');
+  const running = watches.filter(({ task }) => task.status !== 'queued');
+  const maxQueuedVisible = 4;
+  const shown = [...running, ...queued.slice(0, maxQueuedVisible)];
+  const hiddenQueued = Math.max(0, queued.length - maxQueuedVisible);
+  const modWord = (n) => {
+    const a = Math.abs(n) % 100;
+    const b = a % 10;
+    if (a > 10 && a < 20) return 'модов';
+    if (b === 1) return 'мод';
+    if (b >= 2 && b <= 4) return 'мода';
+    return 'модов';
+  };
+  const rowsHtml = shown.map(({ task: t }) => {
     const active = t.status === 'queued' || t.status === 'running';
     const indeterminate = t.progress == null && active;
     const width = t.progress == null ? '35%' : `${Math.round(clampNum(Number(t.progress) * 100, 0, 100))}%`;
@@ -281,6 +310,8 @@ function renderTaskDock() {
       <div class="progress${indeterminate ? ' indeterminate' : ''}"><div style="width:${width}"></div></div>
     </div>`;
   }).join('');
+  const moreHtml = hiddenQueued > 0 ? `<div class="task-more">Ещё ${hiddenQueued} ${modWord(hiddenQueued)} в очереди</div>` : '';
+  list.innerHTML = rowsHtml + moreHtml;
 }
 function watchTask(task, opts = {}) {
   const id = task.id;
@@ -521,6 +552,13 @@ function bindEvents() {
     if (e.target.matches('[data-overlay]')) { closeModal(); return; }
     if (e.target.closest('[data-close-modal]')) closeModal();
   });
+  const taskDockToggle = $('taskDockToggle');
+  if (taskDockToggle) {
+    taskDockToggle.addEventListener('click', () => {
+      S.taskDockCollapsed = !S.taskDockCollapsed;
+      renderTaskDock();
+    });
+  }
   const taskList = $('taskList');
   if (taskList) {
     taskList.addEventListener('click', async (e) => {
