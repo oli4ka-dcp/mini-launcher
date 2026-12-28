@@ -5,13 +5,14 @@ import hashlib
 import json
 import re
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 
 import requests
 
 from . import __version__
-from .util import clean_html, load_json, markdown_to_html, now_ts, save_json
+from .util import clean_html, load_json, markdown_to_html, now_ts, safe_filename, save_json
 
 USER_AGENT = f"MiniLauncher/{__version__} (+local Minecraft launcher; Windows)"
 MODRINTH_API = "https://api.modrinth.com/v2"
@@ -607,6 +608,211 @@ class Catalog:
             "auto_dependencies": auto_deps,
             "source_label": "Modrinth",
         }
+
+    def modpack_detail(self, project_id: str) -> dict[str, Any]:
+        p = self._mr_get(f"/project/{project_id}", ttl=1200)
+        if not isinstance(p, dict):
+            raise CatalogError("Не удалось получить информацию о сборке")
+        if (p.get("project_type") or "") != "modpack":
+            raise CatalogError("Этот проект не является сборкой Modrinth")
+        versions = self.mr_versions(project_id, "", "", "modpack")
+        total_versions = len(versions)
+        versions = versions[:40]
+        license_obj = p.get("license") or {}
+        license_name = license_obj.get("name") or license_obj.get("id") or ""
+        gallery = []
+        for g in p.get("gallery") or []:
+            full_url = g.get("raw_url") or g.get("url")
+            if not full_url:
+                continue
+            gallery.append({
+                "url": full_url,
+                "thumbnail": g.get("thumbnail_url") or full_url,
+                "title": g.get("title") or "",
+                "description": g.get("description") or "",
+                "featured": bool(g.get("featured")),
+            })
+        gallery.sort(key=lambda x: (not x.get("featured"),))
+        slug = p.get("slug") or project_id
+        links = {
+            "site": f"https://modrinth.com/modpack/{slug}",
+            "source": p.get("source_url") or "",
+            "issues": p.get("issues_url") or "",
+            "wiki": p.get("wiki_url") or "",
+            "discord": p.get("discord_url") or "",
+        }
+        return {
+            "uid": f"modrinth:{p.get('id') or project_id}",
+            "source": "modrinth",
+            "id": p.get("id") or project_id,
+            "slug": slug,
+            "title": p.get("title") or slug,
+            "summary": p.get("description") or "",
+            "icon_url": p.get("icon_url") or "",
+            "author": "",
+            "downloads": int(p.get("downloads") or 0),
+            "follows": int(p.get("followers") or 0),
+            "categories": list(p.get("categories") or p.get("additional_categories") or [])[:10],
+            "loaders": list(p.get("loaders") or []),
+            "game_versions": list(p.get("game_versions") or []),
+            "project_type": "modpack",
+            "body_html": markdown_to_html(p.get("body") or ""),
+            "gallery": gallery,
+            "links": links,
+            "license": {"name": license_name, "url": license_obj.get("url") or ""},
+            "updated": _iso(p.get("updated")),
+            "published": _iso(p.get("published")),
+            "url": links["site"],
+            "versions": versions,
+            "total_versions": total_versions,
+            "source_label": "Modrinth",
+        }
+
+    def _modpack_pack(self, version: dict[str, Any]) -> Any:
+        url = str(version.get("url") or "")
+        filename = str(version.get("filename") or "")
+        if not url or not filename:
+            raise CatalogError("У выбранной версии сборки нет файла .mrpack")
+        name = safe_filename(filename)
+        if not name.lower().endswith(".mrpack"):
+            name += ".mrpack"
+        folder = self.store.cache_dir / "modpacks"
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / name
+        expected_sha1 = str((version.get("hashes") or {}).get("sha1") or "").lower()
+        if target.is_file() and target.stat().st_size > 0:
+            digest = hashlib.sha1()
+            with open(target, "rb") as f:
+                for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            if not expected_sha1 or digest.hexdigest().lower() == expected_sha1:
+                return target
+        part = target.with_name(target.name + ".part")
+        digest = hashlib.sha1()
+        try:
+            with self.session.get(url, stream=True, timeout=(10, 120), headers={"User-Agent": USER_AGENT}) as resp:
+                resp.raise_for_status()
+                with open(part, "wb") as f:
+                    for chunk in resp.iter_content(chunk_size=256 * 1024):
+                        if not chunk:
+                            continue
+                        f.write(chunk)
+                        digest.update(chunk)
+            if expected_sha1 and digest.hexdigest().lower() != expected_sha1:
+                raise CatalogError("Файл сборки повреждён при загрузке (не совпала контрольная сумма)")
+            part.replace(target)
+            return target
+        finally:
+            try:
+                if part.exists():
+                    part.unlink()
+            except OSError:
+                pass
+
+    def modpack_contents(self, project_id: str, version_id: str = "") -> dict[str, Any]:
+        if version_id:
+            version = self.mr_version_by_id(version_id, "modpack")
+        else:
+            versions = self.mr_versions(project_id, "", "", "modpack")
+            if not versions:
+                raise CatalogError("У сборки нет доступных версий")
+            version = versions[0]
+        cache_key = _sha1_key(f"modpack-contents|{project_id}|{version_id}|{version.get('version_id') or ''}")
+        cached = self._cache_get(cache_key, 3600)
+        if isinstance(cached, dict):
+            return cached
+        pack_path = self._modpack_pack(version)
+        try:
+            with zipfile.ZipFile(pack_path) as zf:
+                try:
+                    manifest = json.loads(zf.read("modrinth.index.json").decode("utf-8"))
+                except KeyError as exc:
+                    raise CatalogError("В архиве сборки нет modrinth.index.json") from exc
+                except Exception as exc:
+                    raise CatalogError("Не удалось прочитать описание сборки") from exc
+        except zipfile.BadZipFile as exc:
+            raise CatalogError("Файл сборки повреждён (не ZIP/.mrpack)") from exc
+        if not isinstance(manifest, dict):
+            raise CatalogError("Некорректное описание сборки")
+        files = []
+        for entry in manifest.get("files") or []:
+            if not isinstance(entry, dict):
+                continue
+            env = entry.get("env") or {}
+            if str(env.get("client") or "required").lower() == "unsupported":
+                continue
+            path = str(entry.get("path") or "").replace("\\", "/").strip()
+            if not path:
+                continue
+            files.append(entry)
+        hashes = []
+        for entry in files:
+            sha = str((entry.get("hashes") or {}).get("sha1") or "").lower()
+            if sha:
+                hashes.append(sha)
+        versions_by_hash: dict[str, dict[str, Any]] = {}
+        if hashes:
+            try:
+                versions_by_hash = self.mr_versions_by_hashes(hashes)
+            except Exception:
+                versions_by_hash = {}
+        project_ids = sorted({str(v.get("project_id") or "") for v in versions_by_hash.values() if v.get("project_id")})
+        projects: dict[str, dict[str, Any]] = {}
+        for i in range(0, len(project_ids), 100):
+            chunk = project_ids[i:i + 100]
+            try:
+                rows = self._mr_get("/projects", {"ids": json.dumps(chunk)}, ttl=86400)
+            except Exception:
+                continue
+            for row in rows if isinstance(rows, list) else []:
+                if isinstance(row, dict) and row.get("id"):
+                    projects[str(row["id"])] = row
+        mods: list[dict[str, Any]] = []
+        resourcepacks: list[dict[str, Any]] = []
+        shaderpacks: list[dict[str, Any]] = []
+        other_count = 0
+
+        def item_for(entry: dict[str, Any]) -> dict[str, Any]:
+            path = str(entry.get("path") or "").replace("\\", "/").strip()
+            sha = str((entry.get("hashes") or {}).get("sha1") or "").lower()
+            ver = versions_by_hash.get(sha) or {}
+            pid = str(ver.get("project_id") or "")
+            proj = projects.get(pid) or {}
+            filename = path.split("/")[-1]
+            return {
+                "path": path,
+                "filename": filename,
+                "size": int(entry.get("fileSize") or 0),
+                "title": str(proj.get("title") or ver.get("name") or filename),
+                "icon_url": str(proj.get("icon_url") or ""),
+                "project_id": pid,
+                "version_number": str(ver.get("version_number") or ""),
+            }
+
+        for entry in files:
+            path = str(entry.get("path") or "").replace("\\", "/")
+            if path.startswith(("mods/", "coremods/")):
+                mods.append(item_for(entry))
+            elif path.startswith(("resourcepacks/", "texturepacks/")):
+                resourcepacks.append(item_for(entry))
+            elif path.startswith("shaderpacks/"):
+                shaderpacks.append(item_for(entry))
+            else:
+                other_count += 1
+        for items in (mods, resourcepacks, shaderpacks):
+            items.sort(key=lambda x: x["title"].lower())
+        result = {
+            "version_id": str(version.get("version_id") or ""),
+            "version_name": str(version.get("name") or version.get("version_number") or ""),
+            "dependencies": manifest.get("dependencies") or {},
+            "mods": mods,
+            "resourcepacks": resourcepacks,
+            "shaderpacks": shaderpacks,
+            "other_count": other_count,
+            "total_files": len(files),
+        }
+        self._cache_set(cache_key, result)
+        return result
 
     def _shader_auto_note(self, ptype: str, loader: str, project_id: str, source: str) -> tuple[str, list[dict[str, Any]]]:
         if ptype != "shader":

@@ -183,6 +183,16 @@ class Api:
         return {"ok": True, **data}
 
     @guard
+    def modpack_detail(self, project_id: str) -> dict[str, Any]:
+        detail = self._catalog.modpack_detail(str(project_id or ""))
+        return {"ok": True, "detail": detail}
+
+    @guard
+    def modpack_contents(self, project_id: str, version_id: str = "") -> dict[str, Any]:
+        data = self._catalog.modpack_contents(str(project_id or ""), str(version_id or ""))
+        return {"ok": True, **data}
+
+    @guard
     def catalog_categories(self, source: str, project_type: str) -> dict[str, Any]:
         return {"ok": True, **self._catalog.categories(source, project_type)}
 

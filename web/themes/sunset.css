@@ -1863,3 +1863,20 @@ html[data-theme="sunset"] .panel { box-shadow: inset 0 1px 0 rgba(255, 255, 255,
   .modpack-row { align-items: flex-start; flex-wrap: wrap; }
   .modpack-row .btn { margin-left: 52px; }
 }
+
+/* 3.13.24: детальный экран сборки */
+.modpack-row { cursor: pointer; }
+.modpack-row:hover { border-color: var(--line-2); background: rgba(204, 119, 16, 0.06); }
+.modpack-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.modpack-detail-back { margin: 0 0 8px; align-self: flex-start; }
+#modpackContents { display: flex; flex-direction: column; gap: 10px; }
+.mp-summary { font-size: 10.5px; color: var(--muted); line-height: 1.4; margin-bottom: 2px; }
+.mp-group-title { font-size: 11.5px; font-weight: 650; color: var(--text-2); margin-bottom: 4px; }
+.mp-items { display: flex; flex-direction: column; gap: 4px; }
+.mp-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); min-width: 0; }
+.mp-item > img, .mp-item .mp-ic { width: 28px; height: 28px; border-radius: 7px; object-fit: cover; flex-shrink: 0; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); color: var(--accent); }
+.mp-item .mp-ic .ic { width: 14px; height: 14px; }
+.mp-item-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.mp-item-info b { font-size: 10.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-item-info small { font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-note { font-size: 10px; color: var(--muted); line-height: 1.4; }

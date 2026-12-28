@@ -9,6 +9,7 @@ const AVATAR_PRESETS = [
   ['sword', 'Меч'], ['pickaxe', 'Кирка'], ['potion', 'Зелье'], ['chest', 'Сундук'],
   ['planet', 'Планета'], ['donut', 'Пончик'], ['coffee', 'Кофе'], ['block', 'Кубик'],
 ].map(([id, title]) => ({ path: `assets/avatars/${id}.svg`, title }));
+let modpackView = null;
 
 function instCardHtml(inst) {
   const counts = inst.counts || { mods: 0, resourcepacks: 0, shaderpacks: 0 };
@@ -1048,7 +1049,7 @@ async function loadModpacks(query) {
       list.innerHTML = '<div class="modpack-empty">Сборки не найдены. Попробуйте другой запрос.</div>';
       return;
     }
-    list.innerHTML = items.map((it) => `<div class="modpack-row">
+    list.innerHTML = items.map((it) => `<div class="modpack-row" data-modpack-open="${esc(it.id)}" data-modpack-title="${esc(it.title)}" role="button" tabindex="0">
       ${it.icon_url ? `<img src="${esc(it.icon_url)}" alt="">` : `<div class="modpack-ic">${icon('layers')}</div>`}
       <div class="modpack-info"><b title="${esc(it.title)}">${esc(it.title)}</b><p title="${esc(it.summary || '')}">${esc(it.summary || 'Без описания')}</p><small>${esc(it.author || '')}${it.downloads ? ' · ' + fmtNum(it.downloads) + ' загрузок' : ''}</small></div>
       <button type="button" class="btn btn-primary btn-sm" data-modpack-install="${esc(it.id)}" data-modpack-title="${esc(it.title)}">${icon('download')}<span>Установить</span></button>
@@ -1061,12 +1062,12 @@ async function loadModpacks(query) {
   }
 }
 
-async function installModpack(projectId, title, btn) {
+async function installModpack(projectId, title, btn, versionId = '') {
   const old = btn.innerHTML;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner" style="width:12px;height:12px"></span><span>Запуск…</span>';
   try {
-    const res = await callApi('start_modpack_install', projectId);
+    const res = await callApi('start_modpack_install', projectId, versionId || '');
     const task = res && res.task;
     if (!task) throw new Error('Не удалось запустить установку сборки');
     closeModal();
@@ -1087,6 +1088,7 @@ async function installModpack(projectId, title, btn) {
 }
 
 function openModpacksModal() {
+  modpackView = null;
   closeModal();
   openModal(`<div class="overlay" data-overlay="1"><div class="modal modal-wide modal-modpacks" role="dialog" aria-modal="true">
     <div class="modal-head"><div><h3>Сборки Modrinth</h3><p>Скачать готовую сборку как отдельный инстанс</p></div><button type="button" class="modal-close" data-close-modal title="Закрыть">${icon('close')}</button></div>
@@ -1105,9 +1107,159 @@ function openModpacksModal() {
   const list = $('modpackList');
   if (list) list.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-modpack-install]');
-    if (btn && !btn.disabled) installModpack(btn.dataset.modpackInstall, btn.dataset.modpackTitle || 'сборка', btn);
+    if (btn) {
+      if (!btn.disabled) installModpack(btn.dataset.modpackInstall, btn.dataset.modpackTitle || 'сборка', btn);
+      return;
+    }
+    const row = e.target.closest('[data-modpack-open]');
+    if (row) openModpackDetail(row.dataset.modpackOpen, row.dataset.modpackTitle || 'Сборка');
+  });
+  if (list) list.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const row = e.target.closest('[data-modpack-open]');
+    if (!row || e.target.closest('[data-modpack-install]')) return;
+    e.preventDefault();
+    openModpackDetail(row.dataset.modpackOpen, row.dataset.modpackTitle || 'Сборка');
   });
   loadModpacks('');
+}
+
+function renderModpackContents(mv) {
+  if (!mv) return '';
+  if (mv.contentsLoading) return '<div class="inline-status">Загружаем состав сборки…</div>';
+  if (mv.contentsError) return `<div class="inline-status err">Не удалось прочитать состав: ${esc(mv.contentsError)}</div>`;
+  const c = mv.contents;
+  if (!c) return '<div class="inline-status">Состав появится после загрузки.</div>';
+  const rowFor = (it) => `<div class="mp-item">${it.icon_url ? `<img src="${esc(it.icon_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="mp-ic">${icon('cube')}</span>`}<div class="mp-item-info"><b title="${esc(it.title)}">${esc(it.title)}</b><small title="${esc(it.filename)}">${esc(it.filename)}${it.version_number ? ' · ' + esc(it.version_number) : ''}</small></div></div>`;
+  const group = (title, items) => items.length ? `<div class="mp-group"><div class="mp-group-title">${esc(title)} · ${items.length}</div><div class="mp-items">${items.map(rowFor).join('')}</div></div>` : '';
+  let html = `<div class="mp-summary">Модов: ${c.mods.length} · Ресурспаков: ${c.resourcepacks.length} · Шейдеров: ${c.shaderpacks.length}${c.other_count ? ` · прочих файлов: ${c.other_count}` : ''}</div>`;
+  html += group('Моды', c.mods) + group('Ресурспаки', c.resourcepacks) + group('Шейдеры', c.shaderpacks);
+  if (c.other_count) html += `<div class="mp-note">Ещё ${c.other_count} файлов — конфиги, настройки и прочие дополнения сборки.</div>`;
+  if (!c.mods.length && !c.resourcepacks.length && !c.shaderpacks.length && !c.other_count) html += '<div class="mp-note">В этой версии сборки нет дополнительных файлов.</div>';
+  return html;
+}
+
+function bindModpackDetailEvents() {
+  const root = $('modalRoot');
+  if (!root) return;
+  root.querySelectorAll('[data-modpack-back]').forEach((btn) => btn.addEventListener('click', () => openModpacksModal()));
+  const retry = $('modpackDetailRetry');
+  if (retry) retry.addEventListener('click', () => { if (modpackView) openModpackDetail(modpackView.projectId, modpackView.title); });
+  const sel = $('modpackVersion');
+  if (sel) sel.addEventListener('change', () => {
+    if (!modpackView) return;
+    modpackView.selectedVersion = sel.value || null;
+    modpackView.contents = null;
+    modpackView.contentsError = null;
+    renderModpackDetail();
+    if (modpackView.selectedVersion) loadModpackContents(modpackView.projectId, modpackView.selectedVersion);
+  });
+  const inst = $('modpackInstallBtn');
+  if (inst) inst.addEventListener('click', () => {
+    if (!modpackView || !modpackView.data) return;
+    installModpack(modpackView.projectId, modpackView.data.title, inst, modpackView.selectedVersion || '');
+  });
+}
+
+function renderModpackDetail() {
+  const mv = modpackView;
+  if (!mv) return;
+  const backBtn = `<button type="button" class="btn btn-ghost btn-sm modpack-detail-back" data-modpack-back>${icon('chevron-left')}<span>К сборкам</span></button>`;
+  if (mv.loading) {
+    openModal(`<div class="drawer-overlay" data-overlay="1"><aside class="drawer" role="dialog" aria-modal="true">
+      <button type="button" class="drawer-close" data-close-modal title="Закрыть">${icon('close')}</button>
+      <div class="drawer-scroll"><div class="detail-body">${backBtn}<div class="detail-skeleton"><div class="sk-body"><div class="skeleton sk-line w60" style="height:18px;margin-bottom:10px"></div><div class="skeleton sk-line w40"></div><div class="skeleton sk-line" style="height:70px;border-radius:12px;margin-top:8px"></div><div class="skeleton sk-line w80"></div><div class="skeleton sk-line w60"></div></div></div></div></div>
+    </aside></div>`);
+    bindModpackDetailEvents();
+    return;
+  }
+  if (mv.error) {
+    openModal(`<div class="drawer-overlay" data-overlay="1"><aside class="drawer" role="dialog" aria-modal="true">
+      <button type="button" class="drawer-close" data-close-modal title="Закрыть">${icon('close')}</button>
+      <div class="drawer-scroll"><div class="detail-body">${backBtn}<div class="empty" style="padding:50px 20px"><div class="empty-ic">${icon('warning')}</div><h3>Не удалось открыть сборку</h3><p>${esc(mv.error)}</p><div class="empty-actions"><button type="button" class="btn btn-primary btn-sm" id="modpackDetailRetry">${icon('refresh')}Повторить</button><button type="button" class="btn btn-secondary btn-sm" data-modpack-back>К сборкам</button></div></div></div></div>
+    </aside></div>`);
+    bindModpackDetailEvents();
+    return;
+  }
+  const d = mv.data;
+  const versions = d.versions || [];
+  const selected = mv.selectedVersion || (versions[0] ? versions[0].version_id : '');
+  mv.selectedVersion = selected || null;
+  const v = versions.find((ver) => String(ver.version_id) === String(selected)) || null;
+  const versionOpts = versions.length
+    ? versions.map((ver) => `<option value="${esc(ver.version_id)}" ${String(ver.version_id) === String(selected) ? 'selected' : ''}>${ver.version_type !== 'release' ? '[' + versionTypeLabel(ver.version_type) + '] ' : ''}${esc(ver.name || ver.version_number)}${(ver.game_versions || []).length ? ' · ' + esc(ver.game_versions.slice(0, 2).join(', ')) : ''}${(ver.loaders || []).length ? ' · ' + esc(ver.loaders.join(', ')) : ''}</option>`).join('')
+    : '<option value="">Нет доступных версий</option>';
+  const tagsHtml = [
+    `<span class="badge accent">Сборка</span>`,
+    ...((d.categories || []).slice(0, 8).map((c) => `<span class="tag">${esc(c)}</span>`)),
+  ].join('');
+  const footNote = v ? `${v.filename} · ${fmtSize(v.size)} · ${versionTypeLabel(v.version_type)}` : 'Нет доступных файлов';
+  const body = `<div class="detail-body">
+    ${backBtn}
+    <div class="detail-head">${itemIcon({ title: d.title, icon_url: d.icon_url }, 'lg')}<div class="detail-title"><h2>${esc(d.title)}</h2><div class="detail-by">${esc(d.source_label || 'Modrinth')}${d.updated ? ' · обновлён ' + esc(fmtDate(d.updated)) : ''}${(d.loaders || []).length ? ' · ' + esc((d.loaders || []).join(', ')) : ''}</div></div></div>
+    <div class="detail-tags">${tagsHtml}</div>
+    <div class="detail-stats">
+      <div class="dstat"><small>Скачивания</small><b title="${fmtNum(d.downloads)}">${fmtCompact(d.downloads)}</b></div>
+      <div class="dstat"><small>Версий</small><b>${esc(String(d.total_versions || versions.length))}</b></div>
+      <div class="dstat"><small>Обновлён</small><b>${fmtDate(d.updated)}</b></div>
+      <div class="dstat"><small>Лицензия</small><b title="${esc((d.license && d.license.name) || '—')}">${esc((d.license && d.license.name) || '—')}</b></div>
+    </div>
+    <div class="detail-section-title">Версия сборки</div>
+    <div class="field"><select id="modpackVersion" class="select" ${versions.length ? '' : 'disabled'}>${versionOpts}</select></div>
+    <div class="detail-section-title">Описание</div>
+    <div class="detail-description">${sanitizeHtml(d.body_html) || '<p>Автор не добавил описание.</p>'}</div>
+    <div class="detail-section-title">Состав сборки</div>
+    <div id="modpackContents">${renderModpackContents(mv)}</div>
+  </div>`;
+  openModal(`<div class="drawer-overlay" data-overlay="1"><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(d.title)}">
+    <button type="button" class="drawer-close" data-close-modal title="Закрыть">${icon('close')}</button>
+    <div class="drawer-scroll">${body}</div>
+    <div class="drawer-foot"><span class="foot-note">${esc(footNote)}</span><div class="foot-actions"><button type="button" class="btn btn-secondary btn-sm" data-modpack-back>${icon('chevron-left')}<span>К сборкам</span></button><button type="button" class="btn btn-primary btn-sm" id="modpackInstallBtn">${icon('download')}<span>Установить сборку</span></button></div></div>
+  </aside></div>`);
+  bindModpackDetailEvents();
+}
+
+async function loadModpackContents(projectId, versionId) {
+  if (!modpackView || modpackView.projectId !== projectId) return;
+  modpackView.contentsLoading = true;
+  modpackView.contentsError = null;
+  modpackView.contents = null;
+  renderModpackDetail();
+  try {
+    const res = await callApi('modpack_contents', projectId, versionId || '');
+    if (!modpackView || modpackView.projectId !== projectId || String(modpackView.selectedVersion || '') !== String(versionId || '')) return;
+    modpackView.contents = res;
+  } catch (e) {
+    if (!modpackView || modpackView.projectId !== projectId || String(modpackView.selectedVersion || '') !== String(versionId || '')) return;
+    modpackView.contentsError = e.message || String(e);
+  } finally {
+    if (modpackView && modpackView.projectId === projectId && String(modpackView.selectedVersion || '') === String(versionId || '')) {
+      modpackView.contentsLoading = false;
+      renderModpackDetail();
+    }
+  }
+}
+
+async function openModpackDetail(projectId, title) {
+  if (!projectId) return;
+  closeModal();
+  modpackView = { projectId, title: title || 'Сборка', loading: true, error: null, data: null, selectedVersion: null, contents: null, contentsLoading: false, contentsError: null };
+  renderModpackDetail();
+  try {
+    const res = await callApi('modpack_detail', projectId);
+    if (!modpackView || modpackView.projectId !== projectId) return;
+    modpackView.data = res.detail;
+    const versions = res.detail.versions || [];
+    modpackView.selectedVersion = versions.length ? versions[0].version_id : null;
+    modpackView.loading = false;
+    renderModpackDetail();
+    if (modpackView.selectedVersion) loadModpackContents(projectId, modpackView.selectedVersion);
+  } catch (e) {
+    if (!modpackView || modpackView.projectId !== projectId) return;
+    modpackView.loading = false;
+    modpackView.error = e.message || String(e);
+    renderModpackDetail();
+  }
 }
 
 async function setInstancesView(view) {
