@@ -6,10 +6,14 @@ const APP_UPDATE = {
   checking: false,
   notifiedVersion: '',
   taskId: '',
+  timer: null,
+  pollMs: 30 * 60 * 1000,
+  lastAutoCheck: 0,
+  focusBound: false,
 };
 
 function appVersionText() {
-  return String((S.app && S.app.version) || '3.13.21');
+  return String((S.app && S.app.version) || '3.13.22');
 }
 
 function renderUpdateHistory() {
@@ -97,11 +101,12 @@ function applyUpdateInfo(info, opts = {}) {
 async function checkAppUpdate(force = false, silent = false) {
   if (APP_UPDATE.checking) return APP_UPDATE.info;
   APP_UPDATE.checking = true;
+  APP_UPDATE.lastAutoCheck = Date.now();
   renderUpdatePanel();
   try {
     const res = await callApi('check_app_update', !!force);
     if (res && res.ok === false) throw new Error(res.error || 'Ошибка проверки обновлений');
-    applyUpdateInfo(res, { notify: force && !silent });
+    applyUpdateInfo(res, { notify: !!(res && res.available) });
     if (force && !silent) {
       if (res && res.configured && !res.error && !res.available) {
         toast(`Установлена последняя версия (${res.current})`, 'success', 3400);
@@ -113,6 +118,7 @@ async function checkAppUpdate(force = false, silent = false) {
     }
     return res;
   } catch (e) {
+    if (silent && APP_UPDATE.info && APP_UPDATE.info.available) return APP_UPDATE.info;
     const info = {
       configured: true,
       available: false,
@@ -126,6 +132,24 @@ async function checkAppUpdate(force = false, silent = false) {
   } finally {
     APP_UPDATE.checking = false;
     renderUpdatePanel();
+  }
+}
+
+function autoCheckAppUpdate() {
+  if (APP_UPDATE.taskId || APP_UPDATE.checking) return;
+  APP_UPDATE.lastAutoCheck = Date.now();
+  checkAppUpdate(false, true);
+}
+
+function startAppUpdatePolling() {
+  if (APP_UPDATE.timer) clearInterval(APP_UPDATE.timer);
+  APP_UPDATE.timer = setInterval(autoCheckAppUpdate, APP_UPDATE.pollMs);
+  APP_UPDATE.lastAutoCheck = Date.now();
+  if (!APP_UPDATE.focusBound) {
+    APP_UPDATE.focusBound = true;
+    window.addEventListener('focus', () => {
+      if (Date.now() - APP_UPDATE.lastAutoCheck > 10 * 60 * 1000) autoCheckAppUpdate();
+    });
   }
 }
 
@@ -198,4 +222,5 @@ function bindUpdateEvents() {
   const install = $('btnInstallUpdate');
   if (install) install.addEventListener('click', () => openUpdateModal(APP_UPDATE.info));
   renderUpdatePanel();
+  startAppUpdatePolling();
 }
