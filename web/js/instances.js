@@ -10,6 +10,7 @@ const AVATAR_PRESETS = [
   ['planet', 'Планета'], ['donut', 'Пончик'], ['coffee', 'Кофе'], ['block', 'Кубик'],
 ].map(([id, title]) => ({ path: `assets/avatars/${id}.svg`, title }));
 let modpackView = null;
+let modpackListState = { query: '', items: [], scrollTop: 0, loaded: false };
 
 function instCardHtml(inst) {
   const counts = inst.counts || { mods: 0, resourcepacks: 0, shaderpacks: 0 };
@@ -727,16 +728,14 @@ async function openInstanceModal(inst = null) {
   const versionIds = versions.map((v) => v.id);
   if (!versionIds.includes(initialMc)) versionIds.unshift(initialMc);
   const versionOptions = versionIds.map((id) => `<option value="${esc(id)}" ${id === initialMc ? 'selected' : ''}>${esc(id)}${id === defaultMc ? ' · рекомендуется' : ''}</option>`).join('');
-  const loaders = [['vanilla', 'Vanilla'], ['fabric', 'Fabric'], ['forge', 'Forge'], ['neoforge', 'NeoForge'], ['quilt', 'Quilt']];
-  const loaderChips = loaders.map(([id, name]) => `<button type="button" class="loader-chip ${id === loader ? 'active' : ''}" data-loader="${id}">${name}</button>`).join('');
-
-  const presets = !editing ? `<div class="quick-presets">
-      <span class="presets-label">Быстрый выбор:</span>
-      <button type="button" class="preset-btn" data-preset="vanilla" data-name="Чистый 1.21.1">Vanilla 1.21.1</button>
-      <button type="button" class="preset-btn" data-preset="fabric" data-name="Fabric 1.21.1">Fabric 1.21.1</button>
-      <button type="button" class="preset-btn" data-preset="forge" data-name="Forge 1.21.1">Forge 1.21.1</button>
-      <button type="button" class="preset-btn" data-preset="neoforge" data-name="NeoForge 1.21.1">NeoForge 1.21.1</button>
-    </div>` : '';
+  const loaders = [
+    ['vanilla', 'Vanilla', 'Чистый Minecraft без модов'],
+    ['fabric', 'Fabric', 'Лёгкие моды, шейдеры и оптимизация'],
+    ['forge', 'Forge', 'Классические моды и модпаки'],
+    ['neoforge', 'NeoForge', 'Новое поколение Forge'],
+    ['quilt', 'Quilt', 'Альтернатива Fabric'],
+  ];
+  const loaderChips = loaders.map(([id, name, desc]) => `<button type="button" class="inst-loader-btn ${id === loader ? 'active' : ''}" data-loader="${id}"><b>${name}</b><small>${desc}</small></button>`).join('');
 
   const advanced = editing ? `
     <details class="adv-details" id="imAdvanced">
@@ -761,37 +760,44 @@ async function openInstanceModal(inst = null) {
       </div>
     </details>` : '';
 
-  const html = `<div class="overlay" data-overlay="1"><div class="modal ${editing ? 'modal-wide' : ''}" role="dialog" aria-modal="true" aria-label="${editing ? 'Настройки инстанса' : 'Новый инстанс'}">
+  const html = `<div class="overlay" data-overlay="1"><div class="modal modal-wide inst-editor-modal" role="dialog" aria-modal="true" aria-label="${editing ? 'Настройки инстанса' : 'Новый инстанс'}">
     <div class="modal-head">
-      <div><h3>${editing ? 'Настройки инстанса' : 'Новый инстанс'}</h3><p>${editing ? 'Основные параметры; дополнительные настройки — в разделе ниже' : 'Название, версия, загрузчик и память — остальное по умолчанию'}</p></div>
+      <div><h3>${editing ? 'Настройки инстанса' : 'Новый инстанс'}</h3><p>${editing ? 'Основные параметры слева и справа; дополнительные настройки — в разделе ниже' : 'Выберите загрузчик слева, справа укажите название, версию и память'}</p></div>
       <button type="button" class="modal-close" data-close-modal title="Закрыть">${icon('close')}</button>
     </div>
     <div class="modal-body">
-      ${presets}
-      <div class="form-grid">
-        <div class="field full"><label for="imName">Название инстанса</label><input type="text" id="imName" class="input" maxlength="48" placeholder="Например, «Fabric 1.21.1 — моды»" value="${esc(def.name || '')}" autocomplete="off"></div>
-        <div class="field full">
-          <label>Аватарка инстанса</label>
-          <div class="avatar-picker">
-            <div class="avatar-upload-row">
-              <div class="im-avatar-preview" id="imAvatarPreview">${avatarData ? `<img src="${esc(avatarData)}" alt="">` : icon('cube')}</div>
-              <div class="im-avatar-actions">
-                <input type="file" id="imAvatarFile" accept="image/png,image/jpeg,image/webp" class="hidden">
-                <button type="button" class="btn btn-secondary btn-sm" id="imAvatarPick">${icon('folder-open')}<span>${avatarData && avatarData.startsWith('data:') ? 'Заменить свою' : 'Загрузить свою'}</span></button>
-                <button type="button" class="btn btn-ghost btn-sm${avatarData ? '' : ' hidden'}" id="imAvatarClear">Убрать</button>
-                <small>Своя картинка (PNG, JPG или WebP) обрежется до квадрата 128×128. Или выберите готовую ниже.</small>
+      <div class="inst-editor-layout">
+        <aside class="inst-editor-loaders" aria-label="Загрузчик">
+          <div class="inst-editor-aside-title">Загрузчик</div>
+          <div class="inst-editor-loader-list" id="imLoaders">${loaderChips}</div>
+          <div class="inst-editor-aside-note">Сначала выберите загрузчик — версии и настройки появятся справа.</div>
+        </aside>
+        <div class="inst-editor-main">
+          <div class="form-grid">
+            <div class="field full"><label for="imName">Название инстанса</label><input type="text" id="imName" class="input" maxlength="48" placeholder="Например, «Fabric 1.21.1 — моды»" value="${esc(def.name || '')}" autocomplete="off"></div>
+            <div class="field full">
+              <label>Аватарка инстанса</label>
+              <div class="avatar-picker">
+                <div class="avatar-upload-row">
+                  <div class="im-avatar-preview" id="imAvatarPreview">${avatarData ? `<img src="${esc(avatarData)}" alt="">` : icon('cube')}</div>
+                  <div class="im-avatar-actions">
+                    <input type="file" id="imAvatarFile" accept="image/png,image/jpeg,image/webp" class="hidden">
+                    <button type="button" class="btn btn-secondary btn-sm" id="imAvatarPick">${icon('folder-open')}<span>${avatarData && avatarData.startsWith('data:') ? 'Заменить свою' : 'Загрузить свою'}</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm${avatarData ? '' : ' hidden'}" id="imAvatarClear">Убрать</button>
+                    <small>Своя картинка (PNG, JPG или WebP) обрежется до квадрата 128×128. Или выберите готовую ниже.</small>
+                  </div>
+                </div>
+                <div class="avatar-presets" id="imAvatarPresets">${AVATAR_PRESETS.map((item) => `<button type="button" class="avatar-preset${avatarData === item.path ? ' active' : ''}" data-avatar-preset="${esc(item.path)}" title="${esc(item.title)}" aria-label="${esc(item.title)}"><img src="${esc(item.path)}" alt=""></button>`).join('')}</div>
               </div>
             </div>
-            <div class="avatar-presets" id="imAvatarPresets">${AVATAR_PRESETS.map((item) => `<button type="button" class="avatar-preset${avatarData === item.path ? ' active' : ''}" data-avatar-preset="${esc(item.path)}" title="${esc(item.title)}" aria-label="${esc(item.title)}"><img src="${esc(item.path)}" alt=""></button>`).join('')}</div>
+            <div class="field"><label for="imVersion">Версия Minecraft</label><select id="imVersion" class="select">${versionOptions}</select></div>
+            <div class="field" id="imLoaderRow"><label for="imLoaderVersion">Версия загрузчика</label><select id="imLoaderVersion" class="select" disabled><option value="">Загрузка…</option></select><small id="imLoaderNote" class="form-hint">—</small></div>
+            <div class="field full"><label for="imMemory">Оперативная память</label><div class="range-inline"><input type="range" id="imMemory" class="range" min="512" max="${memMax}" step="256" value="${clampNum(Number(def.memory_mb) || 2048, 512, memMax)}"><b id="imMemoryVal">${Number(def.memory_mb) || 2048} МБ</b></div><small class="form-hint">Java, папки, окно и остальное настроятся автоматически.</small></div>
           </div>
+          ${advanced}
+          <div class="form-hint warn ${editing && inst && inst.installed ? '' : 'hidden'}" id="imChangedHint" style="margin-top:9px">Версия или загрузчик изменены: файлы игры обновятся при следующем запуске, содержимое папок сохранится.</div>
         </div>
-        <div class="field"><label for="imVersion">Версия Minecraft</label><select id="imVersion" class="select">${versionOptions}</select></div>
-        <div class="field" id="imLoaderRow"><label for="imLoaderVersion">Версия загрузчика</label><select id="imLoaderVersion" class="select" disabled><option value="">Загрузка…</option></select><small id="imLoaderNote" class="form-hint">—</small></div>
-        <div class="field full"><label>Загрузчик</label><div class="loader-chips" id="imLoaders">${loaderChips}</div></div>
-        <div class="field full"><label for="imMemory">Оперативная память</label><div class="range-inline"><input type="range" id="imMemory" class="range" min="512" max="${memMax}" step="256" value="${clampNum(Number(def.memory_mb) || 2048, 512, memMax)}"><b id="imMemoryVal">${Number(def.memory_mb) || 2048} МБ</b></div><small class="form-hint">Java, папки, окно и остальное настроятся автоматически.</small></div>
       </div>
-      ${advanced}
-      <div class="form-hint warn ${editing && inst && inst.installed ? '' : 'hidden'}" id="imChangedHint" style="margin-top:9px">Версия или загрузчик изменены: файлы игры обновятся при следующем запуске, содержимое папок сохранится.</div>
     </div>
     <div class="modal-foot">
       <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
@@ -859,7 +865,7 @@ async function openInstanceModal(inst = null) {
 
   function selectLoader(ld) {
     loader = ld;
-    document.querySelectorAll('#imLoaders .loader-chip').forEach((b) => b.classList.toggle('active', b.dataset.loader === ld));
+    document.querySelectorAll('#imLoaders .inst-loader-btn').forEach((b) => b.classList.toggle('active', b.dataset.loader === ld));
     const mc = $('imVersion').value;
     const pref = (editing && ld === initialLoader && mc === initialMc) ? initialLv : '';
     if (ld === 'vanilla') {
@@ -941,12 +947,6 @@ async function openInstanceModal(inst = null) {
       $('imResH').disabled = !e.target.checked;
     });
   }
-
-  document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => {
-    if (versionIds.includes('1.21.1')) $('imVersion').value = '1.21.1';
-    if (!$('imName').value.trim()) $('imName').value = b.dataset.name || '';
-    selectLoader(b.dataset.preset || 'vanilla');
-  }));
 
   if (loader !== 'vanilla') loadLoaderVersions(initialMc, loader, initialLv);
   else {
@@ -1035,6 +1035,18 @@ async function openInstanceModal(inst = null) {
   });
 }
 
+function renderModpackListInto(list, items) {
+  if (!items.length) {
+    list.innerHTML = '<div class="modpack-empty">Сборки не найдены. Попробуйте другой запрос.</div>';
+    return;
+  }
+  list.innerHTML = items.map((it) => `<div class="modpack-row" data-modpack-open="${esc(it.id)}" data-modpack-title="${esc(it.title)}" role="button" tabindex="0">
+    ${it.icon_url ? `<img src="${esc(it.icon_url)}" alt="">` : `<div class="modpack-ic">${icon('layers')}</div>`}
+    <div class="modpack-info"><b title="${esc(it.title)}">${esc(it.title)}</b><p title="${esc(it.summary || '')}">${esc(it.summary || 'Без описания')}</p><small>${esc(it.author || '')}${it.downloads ? ' · ' + fmtNum(it.downloads) + ' загрузок' : ''}</small></div>
+    <button type="button" class="btn btn-primary btn-sm" data-modpack-install="${esc(it.id)}" data-modpack-title="${esc(it.title)}">${icon('download')}<span>Установить</span></button>
+  </div>`).join('');
+}
+
 async function loadModpacks(query) {
   const list = $('modpackList');
   if (!list) return;
@@ -1045,15 +1057,9 @@ async function loadModpacks(query) {
     const res = await callApi('search_modpacks', query || '', 0, 20);
     if (!document.getElementById('modpackList')) return;
     const items = (res && res.items) || [];
-    if (!items.length) {
-      list.innerHTML = '<div class="modpack-empty">Сборки не найдены. Попробуйте другой запрос.</div>';
-      return;
-    }
-    list.innerHTML = items.map((it) => `<div class="modpack-row" data-modpack-open="${esc(it.id)}" data-modpack-title="${esc(it.title)}" role="button" tabindex="0">
-      ${it.icon_url ? `<img src="${esc(it.icon_url)}" alt="">` : `<div class="modpack-ic">${icon('layers')}</div>`}
-      <div class="modpack-info"><b title="${esc(it.title)}">${esc(it.title)}</b><p title="${esc(it.summary || '')}">${esc(it.summary || 'Без описания')}</p><small>${esc(it.author || '')}${it.downloads ? ' · ' + fmtNum(it.downloads) + ' загрузок' : ''}</small></div>
-      <button type="button" class="btn btn-primary btn-sm" data-modpack-install="${esc(it.id)}" data-modpack-title="${esc(it.title)}">${icon('download')}<span>Установить</span></button>
-    </div>`).join('');
+    modpackListState = { query: query || '', items, scrollTop: 0, loaded: true };
+    renderModpackListInto(list, items);
+    list.scrollTop = 0;
   } catch (e) {
     if (list) list.innerHTML = `<div class="inline-status err">Не удалось загрузить сборки: ${esc(e.message || String(e))}</div>`;
   } finally {
@@ -1087,14 +1093,16 @@ async function installModpack(projectId, title, btn, versionId = '') {
   }
 }
 
-function openModpacksModal() {
+function openModpacksModal(opts = {}) {
+  const restore = !!(opts && opts.restore && modpackListState.loaded);
   modpackView = null;
+  if (!restore) modpackListState = { query: '', items: [], scrollTop: 0, loaded: false };
   closeModal();
   openModal(`<div class="overlay" data-overlay="1"><div class="modal modal-wide modal-modpacks" role="dialog" aria-modal="true">
     <div class="modal-head"><div><h3>Сборки Modrinth</h3><p>Скачать готовую сборку как отдельный инстанс</p></div><button type="button" class="modal-close" data-close-modal title="Закрыть">${icon('close')}</button></div>
     <div class="modal-body">
       <div class="modpack-search"><input id="modpackQuery" class="input" type="search" placeholder="Название сборки, например Fabulously Optimized" autocomplete="off" spellcheck="false"><button type="button" class="btn btn-secondary btn-sm" id="modpackSearchBtn">${icon('search')}<span>Найти</span></button></div>
-      <div class="modpack-note">Нажмите «Установить» — лаунчер создаст отдельный инстанс, скачает файлы сборки и распакует настройки. Minecraft и загрузчик скачаются при первом запуске.</div>
+      <div class="modpack-note">Нажмите на сборку, чтобы открыть описание и состав, или «Установить» для быстрой установки. Minecraft и загрузчик скачаются при первом запуске.</div>
       <div class="modpack-list" id="modpackList"><div class="inline-status">Загружаем сборки…</div></div>
     </div>
     <div class="modal-foot"><button type="button" class="btn btn-secondary" data-close-modal>Закрыть</button></div>
@@ -1105,6 +1113,7 @@ function openModpacksModal() {
   if (searchBtn) searchBtn.addEventListener('click', doSearch);
   if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
   const list = $('modpackList');
+  const rememberScroll = () => { if (list) modpackListState.scrollTop = list.scrollTop; };
   if (list) list.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-modpack-install]');
     if (btn) {
@@ -1112,16 +1121,23 @@ function openModpacksModal() {
       return;
     }
     const row = e.target.closest('[data-modpack-open]');
-    if (row) openModpackDetail(row.dataset.modpackOpen, row.dataset.modpackTitle || 'Сборка');
+    if (row) { rememberScroll(); openModpackDetail(row.dataset.modpackOpen, row.dataset.modpackTitle || 'Сборка'); }
   });
   if (list) list.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const row = e.target.closest('[data-modpack-open]');
     if (!row || e.target.closest('[data-modpack-install]')) return;
     e.preventDefault();
+    rememberScroll();
     openModpackDetail(row.dataset.modpackOpen, row.dataset.modpackTitle || 'Сборка');
   });
-  loadModpacks('');
+  if (restore) {
+    if (input) input.value = modpackListState.query || '';
+    renderModpackListInto(list, modpackListState.items);
+    setTimeout(() => { if (list) list.scrollTop = modpackListState.scrollTop || 0; }, 0);
+  } else {
+    loadModpacks('');
+  }
 }
 
 function renderModpackContents(mv) {
@@ -1142,7 +1158,23 @@ function renderModpackContents(mv) {
 function bindModpackDetailEvents() {
   const root = $('modalRoot');
   if (!root) return;
-  root.querySelectorAll('[data-modpack-back]').forEach((btn) => btn.addEventListener('click', () => openModpacksModal()));
+  root.querySelectorAll('[data-modpack-back]').forEach((btn) => btn.addEventListener('click', () => openModpacksModal({ restore: true })));
+  const gallery = (modpackView && modpackView.data && modpackView.data.gallery) || [];
+  root.querySelectorAll('[data-modpack-gallery-idx]').forEach((b) => b.addEventListener('click', () => {
+    if (!modpackView) return;
+    modpackView.galleryIndex = Number(b.dataset.modpackGalleryIdx) || 0;
+    renderModpackDetail();
+  }));
+  root.querySelectorAll('[data-modpack-gallery-step]').forEach((b) => b.addEventListener('click', () => {
+    if (!modpackView || !gallery.length) return;
+    const step = Number(b.dataset.modpackGalleryStep) || 0;
+    modpackView.galleryIndex = ((Number(modpackView.galleryIndex) || 0) + step + gallery.length) % gallery.length;
+    renderModpackDetail();
+  }));
+  const mainImg = root.querySelector('[data-modpack-gallery-main]');
+  if (mainImg) mainImg.addEventListener('click', () => {
+    if (modpackView && modpackView.data) openLightbox(mainImg.src, modpackView.data.title || 'Сборка');
+  });
   const retry = $('modpackDetailRetry');
   if (retry) retry.addEventListener('click', () => { if (modpackView) openModpackDetail(modpackView.projectId, modpackView.title); });
   const sel = $('modpackVersion');
@@ -1167,7 +1199,7 @@ function renderModpackDetail() {
   const backBtn = `<button type="button" class="btn btn-ghost btn-sm modpack-detail-back" data-modpack-back>${icon('chevron-left')}<span>К сборкам</span></button>`;
   if (mv.loading) {
     openModal(`<div class="drawer-overlay" data-overlay="1"><aside class="drawer" role="dialog" aria-modal="true">
-      <button type="button" class="drawer-close" data-close-modal title="Закрыть">${icon('close')}</button>
+      <button type="button" class="drawer-close" data-modpack-back title="Закрыть">${icon('close')}</button>
       <div class="drawer-scroll"><div class="detail-body">${backBtn}<div class="detail-skeleton"><div class="sk-body"><div class="skeleton sk-line w60" style="height:18px;margin-bottom:10px"></div><div class="skeleton sk-line w40"></div><div class="skeleton sk-line" style="height:70px;border-radius:12px;margin-top:8px"></div><div class="skeleton sk-line w80"></div><div class="skeleton sk-line w60"></div></div></div></div></div>
     </aside></div>`);
     bindModpackDetailEvents();
@@ -1175,7 +1207,7 @@ function renderModpackDetail() {
   }
   if (mv.error) {
     openModal(`<div class="drawer-overlay" data-overlay="1"><aside class="drawer" role="dialog" aria-modal="true">
-      <button type="button" class="drawer-close" data-close-modal title="Закрыть">${icon('close')}</button>
+      <button type="button" class="drawer-close" data-modpack-back title="Закрыть">${icon('close')}</button>
       <div class="drawer-scroll"><div class="detail-body">${backBtn}<div class="empty" style="padding:50px 20px"><div class="empty-ic">${icon('warning')}</div><h3>Не удалось открыть сборку</h3><p>${esc(mv.error)}</p><div class="empty-actions"><button type="button" class="btn btn-primary btn-sm" id="modpackDetailRetry">${icon('refresh')}Повторить</button><button type="button" class="btn btn-secondary btn-sm" data-modpack-back>К сборкам</button></div></div></div></div>
     </aside></div>`);
     bindModpackDetailEvents();
@@ -1194,9 +1226,31 @@ function renderModpackDetail() {
     ...((d.categories || []).slice(0, 8).map((c) => `<span class="tag">${esc(c)}</span>`)),
   ].join('');
   const footNote = v ? `${v.filename} · ${fmtSize(v.size)} · ${versionTypeLabel(v.version_type)}` : 'Нет доступных файлов';
+  const gallery = d.gallery || [];
+  const gi = gallery.length ? clampNum(Number(mv.galleryIndex) || 0, 0, gallery.length - 1) : 0;
+  mv.galleryIndex = gi;
+  const gcur = gallery[gi] || null;
+  let galleryHtml = '';
+  if (gcur) {
+    galleryHtml += `<img class="gallery-img" src="${esc(gcur.url)}" alt="${esc(gcur.title || d.title || '')}" data-modpack-gallery-main referrerpolicy="no-referrer">`;
+    galleryHtml += '<div class="gallery-shade"></div>';
+    if (gallery.length > 1) {
+      galleryHtml += `<button type="button" class="gallery-nav prev" data-modpack-gallery-step="-1" title="Предыдущее изображение">${icon('chevron-left')}</button>
+        <button type="button" class="gallery-nav next" data-modpack-gallery-step="1" title="Следующее изображение">${icon('chevron-right')}</button>
+        <span class="gallery-dots">${gi + 1} / ${gallery.length}</span>`;
+    }
+    const cap = gcur.title || gcur.description || '';
+    if (cap) galleryHtml += `<div class="gallery-caption">${esc(cap)}</div>`;
+  } else {
+    galleryHtml += `<div class="gallery-placeholder">${icon('catalog')}</div><div class="gallery-shade"></div>`;
+  }
+  const thumbsHtml = gallery.length > 1
+    ? `<div class="thumbs">${gallery.map((g, idx) => `<button type="button" class="thumb ${idx === gi ? 'active' : ''}" data-modpack-gallery-idx="${idx}" title="${esc(g.title || '')}"><img src="${esc(g.thumbnail || g.url)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>`
+    : '';
   const body = `<div class="detail-body">
     ${backBtn}
     <div class="detail-head">${itemIcon({ title: d.title, icon_url: d.icon_url }, 'lg')}<div class="detail-title"><h2>${esc(d.title)}</h2><div class="detail-by">${esc(d.source_label || 'Modrinth')}${d.updated ? ' · обновлён ' + esc(fmtDate(d.updated)) : ''}${(d.loaders || []).length ? ' · ' + esc((d.loaders || []).join(', ')) : ''}</div></div></div>
+    <div class="gallery modpack-gallery">${galleryHtml}</div>${thumbsHtml}
     <div class="detail-tags">${tagsHtml}</div>
     <div class="detail-stats">
       <div class="dstat"><small>Скачивания</small><b title="${fmtNum(d.downloads)}">${fmtCompact(d.downloads)}</b></div>
@@ -1212,7 +1266,7 @@ function renderModpackDetail() {
     <div id="modpackContents">${renderModpackContents(mv)}</div>
   </div>`;
   openModal(`<div class="drawer-overlay" data-overlay="1"><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(d.title)}">
-    <button type="button" class="drawer-close" data-close-modal title="Закрыть">${icon('close')}</button>
+    <button type="button" class="drawer-close" data-modpack-back title="Закрыть">${icon('close')}</button>
     <div class="drawer-scroll">${body}</div>
     <div class="drawer-foot"><span class="foot-note">${esc(footNote)}</span><div class="foot-actions"><button type="button" class="btn btn-secondary btn-sm" data-modpack-back>${icon('chevron-left')}<span>К сборкам</span></button><button type="button" class="btn btn-primary btn-sm" id="modpackInstallBtn">${icon('download')}<span>Установить сборку</span></button></div></div>
   </aside></div>`);
@@ -1243,7 +1297,7 @@ async function loadModpackContents(projectId, versionId) {
 async function openModpackDetail(projectId, title) {
   if (!projectId) return;
   closeModal();
-  modpackView = { projectId, title: title || 'Сборка', loading: true, error: null, data: null, selectedVersion: null, contents: null, contentsLoading: false, contentsError: null };
+  modpackView = { projectId, title: title || 'Сборка', loading: true, error: null, data: null, selectedVersion: null, galleryIndex: 0, contents: null, contentsLoading: false, contentsError: null };
   renderModpackDetail();
   try {
     const res = await callApi('modpack_detail', projectId);

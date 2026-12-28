@@ -13,7 +13,7 @@ const APP_UPDATE = {
 };
 
 function appVersionText() {
-  return String((S.app && S.app.version) || '3.13.24');
+  return String((S.app && S.app.version) || '3.13.25');
 }
 
 function renderUpdateHistory() {
