@@ -29,9 +29,11 @@ def _clean_avatar(value: Any) -> str:
         return ""
     if len(text) > 400_000:
         raise ValueError("Аватарка слишком большая")
-    if not re.match(r"^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$", text):
-        raise ValueError("Некорректный формат аватарки")
-    return text
+    if re.match(r"^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$", text):
+        return text
+    if re.match(r"^assets/avatars/[a-z0-9_-]+\.svg$", text):
+        return text
+    raise ValueError("Некорректный формат аватарки")
 
 
 def _sanitize_instance_folder(raw: str) -> str:

@@ -1,6 +1,15 @@
 /* Мини-Лаунчер — список инстансов и модальное окно создания/редактирования */
 'use strict';
 
+const AVATAR_PRESETS = [
+  ['cat', 'Кот'], ['fox', 'Лиса'], ['panda', 'Панда'], ['frog', 'Лягушка'],
+  ['robot', 'Робот'], ['ghost', 'Призрак'], ['rocket', 'Ракета'], ['star', 'Звезда'],
+  ['moon', 'Луна'], ['sun', 'Солнце'], ['cloud', 'Облако'], ['leaf', 'Лист'],
+  ['flame', 'Огонь'], ['gem', 'Кристалл'], ['crown', 'Корона'], ['gamepad', 'Геймпад'],
+  ['sword', 'Меч'], ['pickaxe', 'Кирка'], ['potion', 'Зелье'], ['chest', 'Сундук'],
+  ['planet', 'Планета'], ['donut', 'Пончик'], ['coffee', 'Кофе'], ['block', 'Кубик'],
+].map(([id, title]) => ({ path: `assets/avatars/${id}.svg`, title }));
+
 function instCardHtml(inst) {
   const counts = inst.counts || { mods: 0, resourcepacks: 0, shaderpacks: 0 };
   const total = (counts.mods || 0) + (counts.resourcepacks || 0) + (counts.shaderpacks || 0);
@@ -719,8 +728,6 @@ async function openInstanceModal(inst = null) {
   const versionOptions = versionIds.map((id) => `<option value="${esc(id)}" ${id === initialMc ? 'selected' : ''}>${esc(id)}${id === defaultMc ? ' · рекомендуется' : ''}</option>`).join('');
   const loaders = [['vanilla', 'Vanilla'], ['fabric', 'Fabric'], ['forge', 'Forge'], ['neoforge', 'NeoForge'], ['quilt', 'Quilt']];
   const loaderChips = loaders.map(([id, name]) => `<button type="button" class="loader-chip ${id === loader ? 'active' : ''}" data-loader="${id}">${name}</button>`).join('');
-  const accents = S.accents || ['#9be564', '#6ee7d8', '#8fb8ff', '#f6b45c', '#f58ea8', '#c39bff'];
-  const swatches = accents.map((c) => `<button type="button" class="swatch ${c === def.accent ? 'active' : ''}" data-color="${esc(c)}" style="background:${esc(c)}" title="${esc(c)}" aria-label="Цвет ${esc(c)}"></button>`).join('');
 
   const presets = !editing ? `<div class="quick-presets">
       <span class="presets-label">Быстрый выбор:</span>
@@ -734,7 +741,6 @@ async function openInstanceModal(inst = null) {
     <details class="adv-details" id="imAdvanced">
       <summary>Дополнительные настройки</summary>
       <div class="form-grid" style="margin-top:8px">
-        <div class="field"><label>Цвет инстанса</label><div class="swatches" id="imAccents">${swatches}</div></div>
         <div class="field"><label for="imNickname">Никнейм для инстанса</label><input type="text" id="imNickname" class="input" maxlength="16" placeholder="Как в профиле (${esc(S.settings.nickname || 'Steve')})" value="${esc(def.profile_nickname || '')}" autocomplete="off" spellcheck="false"><small>Пусто — общий офлайн-никнейм</small></div>
         <div class="field full">
           <label>Окно игры</label>
@@ -765,14 +771,17 @@ async function openInstanceModal(inst = null) {
         <div class="field full"><label for="imName">Название инстанса</label><input type="text" id="imName" class="input" maxlength="48" placeholder="Например, «Fabric 1.21.1 — моды»" value="${esc(def.name || '')}" autocomplete="off"></div>
         <div class="field full">
           <label>Аватарка инстанса</label>
-          <div class="im-avatar-row">
-            <div class="im-avatar-preview" id="imAvatarPreview">${avatarData ? `<img src="${esc(avatarData)}" alt="">` : icon('cube')}</div>
-            <div class="im-avatar-actions">
-              <input type="file" id="imAvatarFile" accept="image/png,image/jpeg,image/webp" class="hidden">
-              <button type="button" class="btn btn-secondary btn-sm" id="imAvatarPick">${icon('folder-open')}<span>${avatarData ? 'Заменить' : 'Выбрать картинку'}</span></button>
-              <button type="button" class="btn btn-ghost btn-sm${avatarData ? '' : ' hidden'}" id="imAvatarClear">Убрать</button>
-              <small>PNG, JPG или WebP — картинка обрежется до квадрата 128×128.</small>
+          <div class="avatar-picker">
+            <div class="avatar-upload-row">
+              <div class="im-avatar-preview" id="imAvatarPreview">${avatarData ? `<img src="${esc(avatarData)}" alt="">` : icon('cube')}</div>
+              <div class="im-avatar-actions">
+                <input type="file" id="imAvatarFile" accept="image/png,image/jpeg,image/webp" class="hidden">
+                <button type="button" class="btn btn-secondary btn-sm" id="imAvatarPick">${icon('folder-open')}<span>${avatarData && avatarData.startsWith('data:') ? 'Заменить свою' : 'Загрузить свою'}</span></button>
+                <button type="button" class="btn btn-ghost btn-sm${avatarData ? '' : ' hidden'}" id="imAvatarClear">Убрать</button>
+                <small>Своя картинка (PNG, JPG или WebP) обрежется до квадрата 128×128. Или выберите готовую ниже.</small>
+              </div>
             </div>
+            <div class="avatar-presets" id="imAvatarPresets">${AVATAR_PRESETS.map((item) => `<button type="button" class="avatar-preset${avatarData === item.path ? ' active' : ''}" data-avatar-preset="${esc(item.path)}" title="${esc(item.title)}" aria-label="${esc(item.title)}"><img src="${esc(item.path)}" alt=""></button>`).join('')}</div>
           </div>
         </div>
         <div class="field"><label for="imVersion">Версия Minecraft</label><select id="imVersion" class="select">${versionOptions}</select></div>
@@ -882,12 +891,21 @@ async function openInstanceModal(inst = null) {
     const preview = $('imAvatarPreview');
     if (preview) preview.innerHTML = avatarData ? `<img src="${esc(avatarData)}" alt="">` : icon('cube');
     const pick = $('imAvatarPick');
-    if (pick) { const span = pick.querySelector('span'); if (span) span.textContent = avatarData ? 'Заменить' : 'Выбрать картинку'; }
+    if (pick) { const span = pick.querySelector('span'); if (span) span.textContent = avatarData && avatarData.startsWith('data:') ? 'Заменить свою' : 'Загрузить свою'; }
     const clear = $('imAvatarClear');
     if (clear) clear.classList.toggle('hidden', !avatarData);
+    document.querySelectorAll('#imAvatarPresets .avatar-preset').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.avatarPreset === avatarData);
+    });
   };
   $('imAvatarPick').addEventListener('click', () => $('imAvatarFile').click());
   $('imAvatarClear').addEventListener('click', () => { avatarData = ''; renderAvatarPreview(); });
+  $('imAvatarPresets').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-avatar-preset]');
+    if (!btn) return;
+    avatarData = btn.dataset.avatarPreset || '';
+    renderAvatarPreview();
+  });
   $('imAvatarFile').addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -916,12 +934,6 @@ async function openInstanceModal(inst = null) {
   });
 
   if (editing) {
-    const accentsEl = $('imAccents');
-    if (accentsEl) accentsEl.addEventListener('click', (e) => {
-      const b = e.target.closest('.swatch');
-      if (!b) return;
-      accentsEl.querySelectorAll('.swatch').forEach((s) => s.classList.toggle('active', s === b));
-    });
     const resEl = $('imResEnabled');
     if (resEl) resEl.addEventListener('change', (e) => {
       $('imResW').disabled = !e.target.checked;
@@ -962,9 +974,7 @@ async function openInstanceModal(inst = null) {
       if (nick && !/^[A-Za-z0-9_]{3,16}$/.test(nick)) { toast('Никнейм: 3–16 символов, латиница, цифры и «_»', 'warn', 4200); return; }
       const port = val('imServerPort').trim();
       if (port && !/^\d{1,5}$/.test(port)) { toast('Порт сервера должен быть числом от 1 до 65535', 'warn', 3800); return; }
-      const activeSwatch = $('imAccents') ? $('imAccents').querySelector('.swatch.active') : null;
       Object.assign(payload, {
-        accent: activeSwatch ? activeSwatch.dataset.color : (def.accent || '#9be564'),
         avatar: avatarData || '',
         profile_nickname: nick,
         resolution_enabled: chk('imResEnabled'),
