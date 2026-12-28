@@ -29,9 +29,9 @@ CF_LICENSE = {
     7: "GNU LGPLv2.1",
     9: "BSD",
 }
-PROJECT_TYPES = ("mod", "resourcepack", "shader")
+PROJECT_TYPES = ("mod", "resourcepack", "shader", "modpack")
 VERSION_TYPE_ORDER = {"release": 0, "beta": 1, "alpha": 2}
-KINDS = {"mod": "mods", "resourcepack": "resourcepacks", "shader": "shaderpacks"}
+KINDS = {"mod": "mods", "resourcepack": "resourcepacks", "shader": "shaderpacks", "modpack": "mods"}
 IRIS_PROJECT_ID = "YL57xq9U"
 IRIS_PROJECT_SLUG = "iris"
 

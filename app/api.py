@@ -178,6 +178,11 @@ class Api:
         return {"ok": True, **data}
 
     @guard
+    def search_modpacks(self, query: str = "", offset: int = 0, limit: int = 20) -> dict[str, Any]:
+        data = self._catalog.search_modrinth(str(query or ""), "modpack", "", "", "downloads", int(offset or 0), int(limit or 20))
+        return {"ok": True, **data}
+
+    @guard
     def catalog_categories(self, source: str, project_type: str) -> dict[str, Any]:
         return {"ok": True, **self._catalog.categories(source, project_type)}
 
@@ -191,6 +196,14 @@ class Api:
     def start_project_install(self, payload: dict[str, Any]) -> dict[str, Any]:
         self._store.get_instance(str((payload or {}).get("instance_id") or ""))
         task = self._mc.install_project_task(payload or {})
+        return {"ok": True, "task": task}
+
+    @guard
+    def start_modpack_install(self, project_id: str, version_id: str = "") -> dict[str, Any]:
+        project_id = str(project_id or "").strip()
+        if not project_id:
+            raise ValueError("Не выбран проект сборки")
+        task = self._mc.install_modpack_task(project_id, str(version_id or ""))
         return {"ok": True, "task": task}
 
     # ------------------------------------------------------------------ tasks / launch

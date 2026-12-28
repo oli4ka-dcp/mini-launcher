@@ -1034,6 +1034,82 @@ async function openInstanceModal(inst = null) {
   });
 }
 
+async function loadModpacks(query) {
+  const list = $('modpackList');
+  if (!list) return;
+  list.innerHTML = '<div class="inline-status">Загружаем сборки…</div>';
+  const searchBtn = $('modpackSearchBtn');
+  if (searchBtn) searchBtn.disabled = true;
+  try {
+    const res = await callApi('search_modpacks', query || '', 0, 20);
+    if (!document.getElementById('modpackList')) return;
+    const items = (res && res.items) || [];
+    if (!items.length) {
+      list.innerHTML = '<div class="modpack-empty">Сборки не найдены. Попробуйте другой запрос.</div>';
+      return;
+    }
+    list.innerHTML = items.map((it) => `<div class="modpack-row">
+      ${it.icon_url ? `<img src="${esc(it.icon_url)}" alt="">` : `<div class="modpack-ic">${icon('layers')}</div>`}
+      <div class="modpack-info"><b title="${esc(it.title)}">${esc(it.title)}</b><p title="${esc(it.summary || '')}">${esc(it.summary || 'Без описания')}</p><small>${esc(it.author || '')}${it.downloads ? ' · ' + fmtNum(it.downloads) + ' загрузок' : ''}</small></div>
+      <button type="button" class="btn btn-primary btn-sm" data-modpack-install="${esc(it.id)}" data-modpack-title="${esc(it.title)}">${icon('download')}<span>Установить</span></button>
+    </div>`).join('');
+  } catch (e) {
+    if (list) list.innerHTML = `<div class="inline-status err">Не удалось загрузить сборки: ${esc(e.message || String(e))}</div>`;
+  } finally {
+    const btn = $('modpackSearchBtn');
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function installModpack(projectId, title, btn) {
+  const old = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner" style="width:12px;height:12px"></span><span>Запуск…</span>';
+  try {
+    const res = await callApi('start_modpack_install', projectId);
+    const task = res && res.task;
+    if (!task) throw new Error('Не удалось запустить установку сборки');
+    closeModal();
+    watchTask(task, {
+      onDone: async () => {
+        await refreshState({ notify: false });
+        if (S.page === 'instances') renderInstances();
+        else if (S.page === 'home') renderHome();
+        toast(`Сборка «${title}» установлена и выбрана активной. Запустите её — Minecraft и загрузчик скачаются при первом запуске.`, 'success', 6500);
+      },
+    });
+    toast(`Начата установка сборки «${title}»`, 'info', 3000);
+  } catch (e) {
+    toast(e.message || String(e), 'error', 6500);
+    btn.disabled = false;
+    btn.innerHTML = old;
+  }
+}
+
+function openModpacksModal() {
+  closeModal();
+  openModal(`<div class="overlay" data-overlay="1"><div class="modal modal-wide modal-modpacks" role="dialog" aria-modal="true">
+    <div class="modal-head"><div><h3>Сборки Modrinth</h3><p>Скачать готовую сборку как отдельный инстанс</p></div><button type="button" class="modal-close" data-close-modal title="Закрыть">${icon('close')}</button></div>
+    <div class="modal-body">
+      <div class="modpack-search"><input id="modpackQuery" class="input" type="search" placeholder="Название сборки, например Fabulously Optimized" autocomplete="off" spellcheck="false"><button type="button" class="btn btn-secondary btn-sm" id="modpackSearchBtn">${icon('search')}<span>Найти</span></button></div>
+      <div class="modpack-note">Нажмите «Установить» — лаунчер создаст отдельный инстанс, скачает файлы сборки и распакует настройки. Minecraft и загрузчик скачаются при первом запуске.</div>
+      <div class="modpack-list" id="modpackList"><div class="inline-status">Загружаем сборки…</div></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-secondary" data-close-modal>Закрыть</button></div>
+  </div></div>`);
+  const input = $('modpackQuery');
+  const doSearch = () => loadModpacks(input ? input.value.trim() : '');
+  const searchBtn = $('modpackSearchBtn');
+  if (searchBtn) searchBtn.addEventListener('click', doSearch);
+  if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
+  const list = $('modpackList');
+  if (list) list.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-modpack-install]');
+    if (btn && !btn.disabled) installModpack(btn.dataset.modpackInstall, btn.dataset.modpackTitle || 'сборка', btn);
+  });
+  loadModpacks('');
+}
+
 async function setInstancesView(view) {
   if (!['cards', 'compact', 'list'].includes(view)) view = 'cards';
   if (S.settings.instances_view === view) return;
@@ -1049,6 +1125,8 @@ async function setInstancesView(view) {
 
 function bindInstancesEvents() {
   $('btnNewInstance').addEventListener('click', () => openInstanceModal(null));
+  const modpacksBtn = $('btnModpacks');
+  if (modpacksBtn) modpacksBtn.addEventListener('click', openModpacksModal);
   const viewSwitch = $('instancesViewSwitch');
   if (viewSwitch) {
     viewSwitch.addEventListener('click', (e) => {

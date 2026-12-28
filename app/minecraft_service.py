@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shutil
 import subprocess
 import threading
 import time
 import uuid
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from collections import deque
 from contextlib import contextmanager
@@ -1377,6 +1379,212 @@ class MinecraftService:
         title = payload.get("title") or "Установка из каталога"
         instance_id = str(payload.get("instance_id") or "")
         return self.submit("catalog", f"Установка: {title}", lambda tid: self._install_project(tid, payload), queue_key=instance_id)
+
+    def install_modpack_task(self, project_id: str, version_id: str = "") -> dict[str, Any]:
+        return self.submit("modpack", "Установка сборки", lambda tid: self._install_modpack(tid, str(project_id), str(version_id or "")), queue_key="modpack")
+
+    @staticmethod
+    def _safe_rel_path(base: Path, rel: str) -> Path:
+        raw = str(rel or "").replace("\\", "/")
+        parts: list[str] = []
+        for part in raw.split("/"):
+            if not part or part == ".":
+                continue
+            if part == "..":
+                raise ValueError("Путь выходит за пределы папки инстанса")
+            parts.append(safe_filename(part))
+        if not parts:
+            raise ValueError("Некорректный путь файла в сборке")
+        base_res = base.resolve()
+        target = base_res.joinpath(*parts).resolve()
+        if target != base_res and base_res not in target.parents:
+            raise ValueError("Путь выходит за пределы папки инстанса")
+        return target
+
+    def _download_modpack_file(
+        self,
+        tid: str,
+        url: str,
+        target: Path,
+        expected_size: int | None,
+        expected_sha1: str | None,
+        label: str,
+        progress_base: float,
+        progress_span: float,
+        message_prefix: str = "Скачивание",
+    ) -> Path:
+        self.tasks.check_cancelled(tid)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        part = target.with_name(target.name + ".part")
+        if part.exists():
+            try:
+                part.unlink()
+            except OSError:
+                pass
+        headers = {"User-Agent": USER_AGENT}
+        sha = hashlib.sha1()
+        done = 0
+        try:
+            with requests.get(url, headers=headers, stream=True, timeout=(10, 120), allow_redirects=True) as resp:
+                resp.raise_for_status()
+                total = int(resp.headers.get("content-length") or expected_size or 0)
+                with open(part, "wb") as f:
+                    for chunk in resp.iter_content(chunk_size=256 * 1024):
+                        self.tasks.check_cancelled(tid)
+                        if not chunk:
+                            continue
+                        f.write(chunk)
+                        sha.update(chunk)
+                        done += len(chunk)
+                        if total:
+                            frac = min(1.0, done / total)
+                            self.tasks.update(
+                                tid,
+                                progress=progress_base + progress_span * frac,
+                                message=f"{message_prefix}: {label} — {int(frac * 100)}%",
+                            )
+            if expected_sha1 and sha.hexdigest().lower() != str(expected_sha1).lower():
+                raise RuntimeError(f"Файл {target.name} повреждён при загрузке (не совпала контрольная сумма).")
+            os.replace(part, target)
+            return target
+        finally:
+            try:
+                if part.exists():
+                    part.unlink()
+            except OSError:
+                pass
+
+    def _install_modpack(self, tid: str, project_id: str, version_id: str = "") -> dict[str, Any]:
+        self.tasks.check_cancelled(tid)
+        project = self.catalog._mr_get(f"/project/{project_id}", ttl=1200)
+        if not isinstance(project, dict):
+            raise RuntimeError("Не удалось получить информацию о сборке")
+        if version_id:
+            version = self.catalog.mr_version_by_id(version_id, "modpack")
+        else:
+            versions = self.catalog.mr_versions(project_id, "", "", "modpack")
+            if not versions:
+                raise RuntimeError("У сборки нет доступных версий")
+            version = versions[0]
+        url = str(version.get("url") or "")
+        filename = str(version.get("filename") or "")
+        if not url or not filename:
+            raise RuntimeError("У выбранной версии сборки нет файла .mrpack")
+        pack_title = str(project.get("title") or project_id)
+        cache_dir = self.store.cache_dir / "modpacks"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        pack_name = safe_filename(filename if filename.lower().endswith(".mrpack") else filename + ".mrpack")
+        pack_path = cache_dir / pack_name
+        hashes = version.get("hashes") or {}
+        self.tasks.update(tid, progress=0.02, message=f"Скачивание сборки «{pack_title}»…")
+        self._download_modpack_file(
+            tid, url, pack_path, int(version.get("size") or 0), str(hashes.get("sha1") or ""),
+            pack_name, 0.02, 0.20, "Скачивание сборки",
+        )
+        try:
+            with zipfile.ZipFile(pack_path) as zf:
+                try:
+                    manifest = json.loads(zf.read("modrinth.index.json").decode("utf-8"))
+                except KeyError as exc:
+                    raise RuntimeError("В архиве сборки нет modrinth.index.json") from exc
+                except Exception as exc:
+                    raise RuntimeError("Не удалось прочитать описание сборки (.mrpack)") from exc
+                if not isinstance(manifest, dict):
+                    raise RuntimeError("Некорректное описание сборки")
+                deps = manifest.get("dependencies") or {}
+                mc_version = str(deps.get("minecraft") or "").strip()
+                if not mc_version:
+                    gv = version.get("game_versions") or []
+                    mc_version = str(gv[0]) if gv else ""
+                if not mc_version:
+                    raise RuntimeError("В сборке не указана версия Minecraft")
+                loader = "vanilla"
+                loader_version = ""
+                for dep_key, loader_id in (("neoforge", "neoforge"), ("forge", "forge"), ("fabric-loader", "fabric"), ("quilt-loader", "quilt")):
+                    if deps.get(dep_key):
+                        loader = loader_id
+                        loader_version = str(deps.get(dep_key) or "").strip()
+                        break
+                if loader == "vanilla":
+                    for candidate in (version.get("loaders") or []):
+                        if candidate in ("fabric", "forge", "neoforge", "quilt"):
+                            loader = candidate
+                            break
+                raw_name = str(manifest.get("name") or pack_title or "Сборка").strip()
+                inst_name = raw_name[:48] or "Сборка"
+                inst = self.store.create_instance({
+                    "name": inst_name,
+                    "mc_version": mc_version,
+                    "loader": loader,
+                    "loader_version": loader_version,
+                })
+                instance_id = inst["id"]
+                game = self.store.ensure_game_dirs(instance_id)
+                try:
+                    files = [f for f in (manifest.get("files") or []) if isinstance(f, dict)]
+                    allowed_files = []
+                    for entry in files:
+                        env = entry.get("env") or {}
+                        if str(env.get("client") or "required").lower() == "unsupported":
+                            continue
+                        allowed_files.append(entry)
+                    total_bytes = sum(int(e.get("fileSize") or 0) for e in allowed_files) or max(1, len(allowed_files) * 1_000_000)
+                    done_bytes = 0
+                    self.tasks.update(tid, progress=0.24, message=f"Установка файлов сборки: 0/{len(allowed_files)}")
+                    self.tasks.log(tid, f"Сборка «{pack_title}»: файлов {len(allowed_files)}, Minecraft {mc_version}, загрузчик {loader} {loader_version}".strip())
+                    for idx, entry in enumerate(allowed_files, 1):
+                        self.tasks.check_cancelled(tid)
+                        rel = str(entry.get("path") or "").strip()
+                        downloads = entry.get("downloads") or []
+                        file_url = str(downloads[0]) if downloads else ""
+                        if not rel or not file_url:
+                            continue
+                        target = self._safe_rel_path(game, rel)
+                        file_hashes = entry.get("hashes") or {}
+                        file_size = int(entry.get("fileSize") or 0)
+                        base = 0.24 + 0.68 * (done_bytes / total_bytes)
+                        span = max(0.001, 0.68 * ((file_size or (total_bytes / max(1, len(allowed_files)))) / total_bytes))
+                        self.tasks.update(tid, message=f"Установка файлов сборки: {idx}/{len(allowed_files)} — {target.name}")
+                        self._download_modpack_file(
+                            tid, file_url, target, file_size, str(file_hashes.get("sha1") or ""),
+                            target.name, base, span, "Загрузка файлов",
+                        )
+                        done_bytes += file_size or int(total_bytes / max(1, len(allowed_files)))
+                    self.tasks.update(tid, progress=0.94, message="Распаковка дополнений сборки…")
+                    for prefix in ("overrides/", "client-overrides/"):
+                        for info in zf.infolist():
+                            name = info.filename.replace("\\", "/")
+                            if not name.startswith(prefix) or name.endswith("/"):
+                                continue
+                            rel = name[len(prefix):]
+                            if not rel:
+                                continue
+                            target = self._safe_rel_path(game, rel)
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            with zf.open(info) as src, open(target, "wb") as dst:
+                                shutil.copyfileobj(src, dst)
+                    rec = self.store.get_instance(instance_id)
+                    rec["modpack"] = {
+                        "source": "modrinth",
+                        "project_id": str(project_id),
+                        "title": pack_title,
+                        "version_id": str(version.get("version_id") or ""),
+                        "version_number": str(version.get("version_number") or ""),
+                        "icon_url": str(project.get("icon_url") or ""),
+                    }
+                    self.store.save_instance(rec)
+                    self.store.update_size(instance_id)
+                    self.store.set_active(instance_id)
+                    self.tasks.update(tid, progress=1.0, message=f"Сборка «{inst_name}» установлена")
+                    return {"instance_id": instance_id, "name": inst_name, "files": len(allowed_files)}
+                except Exception:
+                    try:
+                        self.store.delete_instance(instance_id)
+                    except Exception:
+                        pass
+                    raise
+        except zipfile.BadZipFile as exc:
+            raise RuntimeError("Скачанный файл сборки повреждён (не ZIP/.mrpack)") from exc
 
     def _download_file(self, tid: str, url: str, dest_dir: Path, filename: str, expected_size: int | None, expected_sha1: str | None, label: str) -> Path:
         self.tasks.check_cancelled(tid)
