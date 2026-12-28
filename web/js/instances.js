@@ -203,7 +203,7 @@ function renderInstanceView() {
       <div class="inst-thumb has-avatar">${instanceAvatarHtml(inst)}</div>
       <div class="inst-main">
         <div class="inst-title-line"><h2>${esc(inst.name)}</h2><div class="hero-badges">${badges}</div></div>
-        <p class="hero-desc">${esc(inst.game_dir || '')}</p>
+        <p class="hero-desc" title="${esc(inst.game_dir || '')}">${esc(inst.game_dir || '')}</p>
         <div class="hero-status">${icon('clock')}<span>Наиграно: ${esc(fmtPlayTime(inst.play_time_seconds))}${inst.last_played ? ' · последний запуск ' + esc(timeAgo(inst.last_played)) : ' · ещё не запускался'}</span></div>
       </div>
       <div class="hero-cta">${playBtn}</div>
@@ -761,9 +761,9 @@ async function openInstanceModal(inst = null) {
       </div>
     </details>` : '';
 
-  const html = `<div class="overlay" data-overlay="1"><div class="modal modal-wide inst-editor-modal" role="dialog" aria-modal="true" aria-label="${editing ? 'Настройки инстанса' : 'Новый инстанс'}">
+  const html = `<div class="overlay" data-overlay="1"><div class="modal modal-wide inst-editor-modal${editing ? '' : ' is-create'}" role="dialog" aria-modal="true" aria-label="${editing ? 'Настройки инстанса' : 'Новый инстанс'}">
     <div class="modal-head">
-      <div><h3>${editing ? 'Настройки инстанса' : 'Новый инстанс'}</h3><p>${editing ? 'Основные параметры слева и справа; дополнительные настройки — в разделе ниже' : 'Выберите загрузчик слева, справа укажите название, версию и память'}</p></div>
+      <div><h3>${editing ? 'Настройки инстанса' : 'Новый инстанс'}</h3><p>${editing ? 'Основные параметры слева и справа; дополнительные настройки — в разделе ниже' : 'Слева загрузчик, справа — название, версия, аватарка и память'}</p></div>
       <button type="button" class="modal-close" data-close-modal title="Закрыть">${icon('close')}</button>
     </div>
     <div class="modal-body">

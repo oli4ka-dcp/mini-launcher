@@ -1916,3 +1916,54 @@ html[data-theme="forest"] .panel { box-shadow: inset 0 1px 0 rgba(255, 255, 255,
 .avatar-preset img { width: 100%; height: 100%; border-radius: 6px; object-fit: cover; display: block; }
 .avatar-preset:hover { transform: translateY(-1px); border-color: var(--line-2); }
 .avatar-preset.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+/* 3.13.28: компактное окно инстанса и аккуратная страница инстанса на низких окнах */
+.inst-editor-modal.is-create .modal-body { overflow-y: hidden; }
+.inst-view-strip .hero-desc { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; word-break: normal; }
+.inst-view-strip .hero-status span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 800px) {
+  .inst-content-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 7px 8px; margin: 7px 0 9px; }
+  .inst-content-controls .inst-control { flex: 1 1 auto; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; width: auto; }
+  .inst-content-controls .inst-control .select { width: 100%; flex: 0 0 auto; max-width: none; min-width: 0; height: 30px; }
+  .inst-content-controls .inst-sort-dir { height: 30px; padding: 0 10px; white-space: nowrap; justify-content: center; align-self: end; }
+  .inst-view-strip .hero-cta { gap: 5px; }
+  .inst-view-strip .btn-play { min-width: 132px; height: 40px; padding: 0 12px 0 10px; font-size: 13px; border-radius: 12px; }
+  .inst-view-strip .btn-play .play-ic { width: 23px; height: 23px; }
+}
+@media (max-height: 620px) {
+  .overlay { padding: 8px; }
+  .modal.inst-editor-modal { max-height: calc(100vh - 16px); }
+  .inst-editor-modal .modal-head { padding: 8px 14px 7px; gap: 8px; }
+  .inst-editor-modal .modal-head h3 { font-size: 16px; margin-bottom: 0; }
+  .inst-editor-modal .modal-head p { font-size: 10px; line-height: 1.3; }
+  .inst-editor-modal .modal-close { width: 26px; height: 26px; border-radius: 8px; }
+  .inst-editor-modal .modal-body { padding: 8px 14px; }
+  .inst-editor-modal .modal-foot { padding: 7px 14px; }
+  .inst-editor-modal .modal-foot .btn { height: 31px; padding-top: 0; padding-bottom: 0; }
+  .inst-editor-layout { grid-template-columns: 168px minmax(0, 1fr); gap: 12px; }
+  .inst-editor-loaders { padding: 7px 8px; gap: 4px; border-radius: 11px; }
+  .inst-editor-aside-title { font-size: 9.5px; margin-bottom: 1px; }
+  .inst-editor-loader-list { gap: 4px; }
+  .inst-loader-btn { padding: 5px 8px; border-radius: 8px; gap: 0; }
+  .inst-loader-btn b { font-size: 11px; line-height: 1.25; }
+  .inst-loader-btn small { display: none; }
+  .inst-editor-aside-note { display: none; }
+  .inst-editor-main .form-grid { gap: 7px 12px; }
+  .inst-editor-modal .field { gap: 2px; }
+  .inst-editor-modal .field > label { font-size: 10px; line-height: 1.25; }
+  .inst-editor-modal .input, .inst-editor-modal .select { height: 29px; padding: 4px 9px; font-size: 11px; border-radius: 8px; }
+  .avatar-compact { min-height: 34px; gap: 8px; }
+  .avatar-compact .im-avatar-preview { width: 34px; height: 34px; border-radius: 8px; }
+  .avatar-compact .im-avatar-actions { gap: 5px; flex-wrap: nowrap; }
+  .avatar-compact .im-avatar-actions .btn { height: 27px; padding: 0 8px; font-size: 10.5px; }
+  .avatar-compact .im-avatar-actions small { display: none; }
+  .avatar-presets { gap: 4px; margin-top: 5px; }
+  .avatar-preset { width: 27px; height: 27px; border-radius: 7px; border-width: 1px; }
+  .avatar-preset img { border-radius: 5px; }
+  .avatar-preset.active { box-shadow: 0 0 0 1px var(--accent); }
+  .inst-editor-modal .form-hint { font-size: 9.5px; margin-top: 2px; line-height: 1.25; }
+  .inst-editor-modal .range-inline { gap: 8px; }
+  .inst-editor-modal .range-inline b { min-width: 54px; font-size: 10.5px; }
+  .inst-editor-modal .adv-details { margin-top: 6px; }
+  .inst-editor-modal .adv-details summary { padding: 5px 8px; font-size: 10px; }
+}
