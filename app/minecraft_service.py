@@ -1,6 +1,7 @@
 """Установка Minecraft и загрузчиков, запуск без консоли, управление содержимым инстансов."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -42,6 +43,39 @@ def _hidden_startupinfo() -> subprocess.STARTUPINFO:
 def offline_uuid(nickname: str) -> str:
     digest = hashlib.md5(("OfflinePlayer:" + nickname).encode("utf-8")).digest()
     return str(uuid.UUID(bytes=digest, version=3))
+
+
+def _image_data_url(url: str, max_bytes: int = 360_000) -> str:
+    if not url:
+        return ""
+    try:
+        resp = requests.get(url, timeout=12, headers={"User-Agent": USER_AGENT}, stream=True)
+        resp.raise_for_status()
+        raw = bytearray()
+        for chunk in resp.iter_content(64 * 1024):
+            raw.extend(chunk)
+            if len(raw) > max_bytes:
+                return ""
+        data = bytes(raw)
+    except Exception:
+        return ""
+    if not data:
+        return ""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        ctype = "image/png"
+    elif data.startswith(b"\xff\xd8\xff"):
+        ctype = "image/jpeg"
+    elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        ctype = "image/webp"
+    else:
+        ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype == "image/jpg":
+            ctype = "image/jpeg"
+        if ctype not in ("image/png", "image/jpeg", "image/webp"):
+            return ""
+    encoded = base64.b64encode(data).decode("ascii")
+    result = f"data:{ctype};base64,{encoded}"
+    return result if len(result) <= 400_000 else ""
 
 
 def _friendly_install_status(status: str) -> str:
@@ -1512,11 +1546,13 @@ class MinecraftService:
                             break
                 raw_name = str(manifest.get("name") or pack_title or "Сборка").strip()
                 inst_name = raw_name[:48] or "Сборка"
+                pack_avatar = _image_data_url(str(project.get("icon_url") or ""))
                 inst = self.store.create_instance({
                     "name": inst_name,
                     "mc_version": mc_version,
                     "loader": loader,
                     "loader_version": loader_version,
+                    "avatar": pack_avatar,
                 })
                 instance_id = inst["id"]
                 game = self.store.ensure_game_dirs(instance_id)

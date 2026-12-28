@@ -23,8 +23,8 @@ function renderHome() {
   $('hero').style.setProperty('--hero-accent', ac);
   const heroThumb = $('heroThumb');
   if (heroThumb) {
-    heroThumb.classList.toggle('has-avatar', !!inst.avatar);
-    heroThumb.innerHTML = inst.avatar ? `<img class="inst-avatar" src="${esc(inst.avatar)}" alt="">` : '<img src="assets/block.png" alt="">';
+    heroThumb.classList.add('has-avatar');
+    heroThumb.innerHTML = instanceAvatarHtml(inst);
   }
   $('heroName').textContent = inst.name;
   $('heroBadges').innerHTML = [

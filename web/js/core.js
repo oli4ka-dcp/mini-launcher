@@ -40,9 +40,44 @@ const S = {
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = (name, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
-const instanceAvatarHtml = (inst, cls = '') => (inst && inst.avatar)
-  ? `<img class="inst-avatar ${cls}" src="${esc(inst.avatar)}" alt="">`
-  : icon('cube', cls);
+const AVATAR_COLORS = ['#e08a2e', '#2fa58b', '#3f8be8', '#8b63e8', '#d45890', '#d65a4a', '#1e9fc4'];
+const _hexMix = (hex, target, amount) => {
+  const n = parseInt(String(hex || '').replace('#', ''), 16);
+  if (!Number.isFinite(n)) return hex;
+  const mix = (c) => Math.round(c + (target - c) * amount);
+  return `#${[mix((n >> 16) & 255), mix((n >> 8) & 255), mix(n & 255)].map((v) => clampNum(v, 0, 255).toString(16).padStart(2, '0')).join('')}`;
+};
+function instanceAvatarSrc(inst) {
+  if (!inst) return '';
+  if (inst.avatar) return inst.avatar;
+  return (inst.modpack && inst.modpack.icon_url) || '';
+}
+function instanceAutoColor(inst) {
+  const accent = String((inst && inst.accent) || '');
+  if (/^#[0-9a-f]{6}$/i.test(accent)) return accent;
+  const seed = String((inst && (inst.id || inst.name)) || '');
+  let h = 0;
+  for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+function instanceAutoAvatarSrc(inst) {
+  const name = String((inst && inst.name) || '').trim();
+  const m = name.match(/[A-Za-zА-Яа-яЁё0-9]/);
+  const letter = m ? m[0].toUpperCase() : '?';
+  const base = instanceAutoColor(inst);
+  const light = _hexMix(base, 255, 0.28);
+  const dark = _hexMix(base, 0, 0.22);
+  const n = parseInt(base.replace('#', ''), 16);
+  const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+  const fg = lum > 165 ? '#142018' : '#ffffff';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient></defs><rect width="128" height="128" rx="28" fill="url(#g)"/><text x="64" y="68" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="64" font-weight="700" fill="${fg}">${letter}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+function instanceAvatarHtml(inst, cls = '') {
+  const src = instanceAvatarSrc(inst) || instanceAutoAvatarSrc(inst);
+  const remote = /^https?:\/\//i.test(src) ? ' referrerpolicy="no-referrer"' : '';
+  return `<img class="inst-avatar ${cls}" src="${esc(src)}" alt=""${remote}>`;
+}
 const clampNum = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 function normalizeTheme(name) {
