@@ -2,6 +2,14 @@
 'use strict';
 
 const LOADER_ACCENTS = { vanilla: '#6ee7d8', fabric: '#9be564', forge: '#f6b45c', neoforge: '#8fb8ff', quilt: '#c39bff' };
+const AVATAR_PRESETS = [
+  ['cat', 'Кот'], ['fox', 'Белка'], ['panda', 'Лапка'], ['frog', 'Рыбка'],
+  ['robot', 'Робот'], ['ghost', 'Призрак'], ['rocket', 'Ракета'], ['star', 'Звезда'],
+  ['moon', 'Луна'], ['sun', 'Солнце'], ['cloud', 'Облако'], ['leaf', 'Лист'],
+  ['flame', 'Огонь'], ['gem', 'Кристалл'], ['crown', 'Корона'], ['gamepad', 'Геймпад'],
+  ['sword', 'Меч'], ['pickaxe', 'Кирка'], ['potion', 'Зелье'], ['chest', 'Сундук'],
+  ['planet', 'Планета'], ['donut', 'Пончик'], ['coffee', 'Кофе'], ['block', 'Кубик'],
+].map(([id, title]) => ({ path: `assets/avatars/${id}.svg`, title }));
 let modpackView = null;
 let modpackListState = { query: '', items: [], scrollTop: 0, loaded: false };
 
@@ -774,11 +782,12 @@ async function openInstanceModal(inst = null) {
                 <div class="im-avatar-preview" id="imAvatarPreview">${avatarData ? `<img src="${esc(avatarData)}" alt="">` : instanceAvatarHtml({ name: def.name || '', accent: LOADER_ACCENTS[loader] || '#e08a2e' })}</div>
                 <div class="im-avatar-actions">
                   <input type="file" id="imAvatarFile" accept="image/png,image/jpeg,image/webp" class="hidden">
-                  <button type="button" class="btn btn-secondary btn-sm" id="imAvatarPick">${icon('folder-open')}<span>${avatarData ? 'Заменить' : 'Загрузить свою'}</span></button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="imAvatarPick">${icon('folder-open')}<span>${avatarData && avatarData.startsWith('data:') ? 'Заменить' : 'Загрузить свою'}</span></button>
                   <button type="button" class="btn btn-ghost btn-sm${avatarData ? '' : ' hidden'}" id="imAvatarClear">Убрать</button>
-                  <small>Необязательно. Без картинки — буква на цветном фоне.</small>
+                  <small>Без своей картинки — буква или готовый значок ниже.</small>
                 </div>
               </div>
+              <div class="avatar-presets" id="imAvatarPresets">${AVATAR_PRESETS.map((item) => `<button type="button" class="avatar-preset${avatarData === item.path ? ' active' : ''}" data-avatar-preset="${esc(item.path)}" title="${esc(item.title)}" aria-label="${esc(item.title)}"><img src="${esc(item.path)}" alt="" loading="lazy"></button>`).join('')}</div>
             </div>
             <div class="field"><label for="imVersion">Версия Minecraft</label><select id="imVersion" class="select">${versionOptions}</select></div>
             <div class="field" id="imLoaderRow"><label for="imLoaderVersion">Версия загрузчика</label><select id="imLoaderVersion" class="select" disabled><option value="">Загрузка…</option></select><small id="imLoaderNote" class="form-hint">—</small></div>
@@ -891,14 +900,23 @@ async function openInstanceModal(inst = null) {
       ? `<img src="${esc(avatarData)}" alt="">`
       : instanceAvatarHtml({ name: ($('imName') && $('imName').value.trim()) || 'Новый инстанс', accent: LOADER_ACCENTS[loader] || '#e08a2e' });
     const pick = $('imAvatarPick');
-    if (pick) { const span = pick.querySelector('span'); if (span) span.textContent = avatarData ? 'Заменить' : 'Загрузить свою'; }
+    if (pick) { const span = pick.querySelector('span'); if (span) span.textContent = avatarData && avatarData.startsWith('data:') ? 'Заменить' : 'Загрузить свою'; }
     const clear = $('imAvatarClear');
     if (clear) clear.classList.toggle('hidden', !avatarData);
+    document.querySelectorAll('#imAvatarPresets .avatar-preset').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.avatarPreset === avatarData);
+    });
   }
   const nameInputEl = $('imName');
   if (nameInputEl) nameInputEl.addEventListener('input', renderAvatarPreview);
   $('imAvatarPick').addEventListener('click', () => $('imAvatarFile').click());
   $('imAvatarClear').addEventListener('click', () => { avatarData = ''; renderAvatarPreview(); });
+  $('imAvatarPresets').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-avatar-preset]');
+    if (!btn) return;
+    avatarData = btn.dataset.avatarPreset || '';
+    renderAvatarPreview();
+  });
   $('imAvatarFile').addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';

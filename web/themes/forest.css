@@ -1910,3 +1910,9 @@ html[data-theme="forest"] .panel { box-shadow: inset 0 1px 0 rgba(255, 255, 255,
 .avatar-compact .im-avatar-actions { flex: 1; min-width: 0; gap: 6px; }
 .avatar-compact .im-avatar-actions .btn { height: 29px; padding: 0 9px; }
 .avatar-compact .im-avatar-actions small { flex-basis: 100%; font-size: 10px; color: var(--muted); line-height: 1.25; }
+/* 3.13.27: компактная галерея новых готовых аватарок */
+.avatar-presets { display: flex; flex-wrap: wrap; gap: 5px; max-height: none; overflow: visible; padding: 0; margin-top: 6px; }
+.avatar-preset { width: 32px; height: 32px; aspect-ratio: auto; border-radius: 9px; border: 2px solid transparent; box-shadow: none; transition: transform .12s, border-color .12s, box-shadow .12s; }
+.avatar-preset img { width: 100%; height: 100%; border-radius: 6px; object-fit: cover; display: block; }
+.avatar-preset:hover { transform: translateY(-1px); border-color: var(--line-2); }
+.avatar-preset.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }

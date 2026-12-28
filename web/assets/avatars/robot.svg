@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="26" fill="#dbeafe"/><path d="M64 22v14" stroke="#1e3a8a" stroke-width="5" stroke-linecap="round"/><circle cx="64" cy="20" r="7" fill="#f87171"/><rect x="24" y="46" width="12" height="24" rx="5" fill="#60a5fa"/><rect x="92" y="46" width="12" height="24" rx="5" fill="#60a5fa"/><rect x="32" y="36" width="64" height="58" rx="14" fill="#93c5fd" stroke="#1e3a8a" stroke-width="4"/><circle cx="50" cy="62" r="8" fill="#1e3a8a"/><circle cx="78" cy="62" r="8" fill="#1e3a8a"/><circle cx="52" cy="60" r="2.5" fill="#fff"/><circle cx="80" cy="60" r="2.5" fill="#fff"/><rect x="48" y="78" width="32" height="7" rx="3.5" fill="#1e3a8a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><!-- Glyph from Lucide (ISC License), restyled for MiniLauncher -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#818cf8"/><stop offset="1" stop-color="#4338ca"/></linearGradient>
+<radialGradient id="glow" cx=".24" cy=".14" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".55" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="ds" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2.2" stdDeviation="1.4" flood-color="#000" flood-opacity=".28"/></filter>
+</defs>
+<rect width="128" height="128" rx="27" fill="url(#bg)"/>
+<rect width="128" height="128" rx="27" fill="url(#glow)"/>
+<rect x="1" y="1" width="126" height="126" rx="26" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="2"/>
+<g transform="translate(34 34) scale(2.5)" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" filter="url(#ds)"><path d="M12 8V4H8" /> <rect width="16" height="12" x="4" y="8" rx="2" /> <path d="M2 14h2" /> <path d="M20 14h2" /> <path d="M15 13v2" /> <path d="M9 13v2" /></g>
+</svg>
