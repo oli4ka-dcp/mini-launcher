@@ -231,6 +231,29 @@ async function openLogModal() {
 function bindSettingsEvents() {
   $('setMemory').addEventListener('input', (e) => { $('setMemoryVal').textContent = `${e.target.value} МБ`; });
 
+  const bindToggleAutoSave = (id, key) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener('change', async () => {
+      const value = !!el.checked;
+      el.disabled = true;
+      try {
+        const res = await callApi('save_settings', { [key]: value });
+        if (res && res.settings) S.settings = res.settings;
+        if (key === 'notifications_enabled') el.checked = S.settings.notifications_enabled !== false;
+        if (S.page === 'home' && typeof updateHomeRuntime === 'function') updateHomeRuntime();
+      } catch (e) {
+        el.checked = !value;
+        toast(e.message || String(e), 'error', 4500);
+      } finally {
+        el.disabled = false;
+      }
+    });
+  };
+  bindToggleAutoSave('setAutoJava', 'auto_download_java');
+  bindToggleAutoSave('setMinimizeOnLaunch', 'minimize_on_launch');
+  bindToggleAutoSave('setNotifications', 'notifications_enabled');
+
   const themeWrap = $('themeOptions');
   if (themeWrap) {
     themeWrap.addEventListener('click', async (e) => {
