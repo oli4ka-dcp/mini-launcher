@@ -45,6 +45,9 @@
   <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="m7 9 3 3-3 3M12.5 15H17"/></symbol>
   <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
   <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-win-min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-win-max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/></symbol>
+  <symbol id="i-win-restore" viewBox="0 0 24 24"><rect x="4" y="8" width="12" height="12" rx="1.5"/><path d="M8 8V5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H16"/></symbol>
 </svg>
 
 <div id="app">
@@ -52,7 +55,7 @@
     <div class="brand">
       <img class="brand-logo" src="assets/icon.png" alt="">
       <div class="brand-text"><b>мини</b><span>лаунчер</span></div>
-      <span class="brand-ver">3.13.28</span>
+      <span class="brand-ver">3.13.29</span>
     </div>
 
     <button class="profile-row" id="profileCard" type="button" title="Изменить офлайн-никнейм">
@@ -73,7 +76,7 @@
     </nav>
 
     <div class="side-bottom">
-      <div class="side-foot"><span>v3.13.28</span><span id="footSize">—</span></div>
+      <div class="side-foot"><span>v3.13.29</span><span id="footSize">—</span></div>
       <button type="button" class="side-donate-btn" id="btnDonate" title="Автору на кофе" aria-label="Автору на кофе">
         <svg class="ic" aria-hidden="true"><use href="#i-coffee"></use></svg><span>Автору на кофе</span>
       </button>
@@ -81,9 +84,15 @@
   </aside>
 
   <main class="main">
-    <header class="topbar">
-      <div class="top-title"><h1 id="crumbPage">Играть</h1><span id="topContext">—</span></div>
+    <header class="topbar" id="appTopbar">
+      <div class="top-title pywebview-drag-region"><h1 id="crumbPage">Играть</h1><span id="topContext">—</span></div>
+      <div class="window-drag pywebview-drag-region" id="windowDrag" title="Перетащить окно"></div>
       <div class="top-actions"><button type="button" class="btn btn-secondary btn-sm hidden" id="btnAppUpdate" title="Доступно обновление лаунчера"><svg class="ic"><use href="#i-download"></use></svg><span id="btnAppUpdateLabel">Обновление</span></button><button type="button" class="btn btn-ghost btn-sm" id="btnSupport" title="Открыть вкладку поддержки"><svg class="ic"><use href="#i-info"></use></svg><span>Поддержка</span></button><button type="button" class="btn btn-ghost btn-sm" id="btnTopFolder" title="Открыть папку активного инстанса"><svg class="ic"><use href="#i-folder-open"></use></svg><span>Папка</span></button></div>
+      <div class="window-controls" role="group" aria-label="Управление окном">
+        <button type="button" class="win-btn" id="btnWinMin" title="Свернуть" aria-label="Свернуть"><svg class="ic"><use href="#i-win-min"></use></svg></button>
+        <button type="button" class="win-btn" id="btnWinMax" title="Развернуть" aria-label="Развернуть"><svg class="ic"><use href="#i-win-max"></use></svg></button>
+        <button type="button" class="win-btn win-close" id="btnWinClose" title="Закрыть" aria-label="Закрыть"><svg class="ic"><use href="#i-close"></use></svg></button>
+      </div>
     </header>
 
     <div class="pages" id="pages">
@@ -348,7 +357,7 @@
           </div>
 
           <div class="panel settings-card settings-wide" id="appUpdateCard">
-            <div class="panel-head"><div><h3>Обновления лаунчера</h3><p>Автопроверка каждые 30 минут, обновление по кнопке</p></div><span class="badge" id="appUpdateBadge">3.13.28</span></div>
+            <div class="panel-head"><div><h3>Обновления лаунчера</h3><p>Автопроверка каждые 30 минут, обновление по кнопке</p></div><span class="badge" id="appUpdateBadge">3.13.29</span></div>
             <div class="update-row">
               <div class="inline-status" id="appUpdateStatus">—</div>
               <div class="update-actions"><button type="button" class="btn btn-secondary btn-sm" id="btnCheckUpdate"><svg class="ic"><use href="#i-refresh"></use></svg><span>Проверить обновления</span></button><button type="button" class="btn btn-primary btn-sm hidden" id="btnInstallUpdate"><svg class="ic"><use href="#i-download"></use></svg><span>Скачать и обновить</span></button></div>
@@ -359,7 +368,7 @@
 
           <div class="panel settings-card settings-wide">
             <div class="about-row">
-              <div class="about-brand"><img src="assets/icon.png" alt=""><div><b>Мини-Лаунчер <span id="aboutVersion">3.13.28</span></b><small id="aboutSize">—</small><small id="aboutData" class="mono">—</small></div></div>
+              <div class="about-brand"><img src="assets/icon.png" alt=""><div><b>Мини-Лаунчер <span id="aboutVersion">3.13.29</span></b><small id="aboutSize">—</small><small id="aboutData" class="mono">—</small></div></div>
               <button type="button" class="btn btn-secondary btn-sm" id="btnOpenData"><svg class="ic"><use href="#i-folder-open"></use></svg><span>Папка данных</span></button>
             </div>
           </div>

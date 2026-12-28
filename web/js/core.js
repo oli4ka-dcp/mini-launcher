@@ -221,6 +221,78 @@ function closeModal() {
   S.detail = null;
   S.updates = null;
 }
+function closeContextMenu() {
+  const el = $('contextMenu');
+  if (!el) return;
+  el.classList.add('hidden');
+  el.innerHTML = '';
+}
+function openContextMenu(x, y, items) {
+  let el = $('contextMenu');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'contextMenu';
+    el.className = 'context-menu hidden';
+    el.setAttribute('role', 'menu');
+    document.body.appendChild(el);
+  }
+  const list = (items || []).filter(Boolean);
+  if (!list.length) return;
+  el.innerHTML = list.map((it, i) => it.sep
+    ? '<div class="ctx-sep" role="separator"></div>'
+    : `<button type="button" class="ctx-item${it.danger ? ' danger' : ''}" role="menuitem" data-ctx-i="${i}"${it.disabled ? ' disabled' : ''}>${it.icon ? icon(it.icon) : ''}<span>${esc(it.label)}</span></button>`).join('');
+  el.classList.remove('hidden');
+  el.style.left = '0px';
+  el.style.top = '0px';
+  const r = el.getBoundingClientRect();
+  const left = Math.max(6, Math.min(x, window.innerWidth - r.width - 8));
+  const top = Math.max(6, Math.min(y, window.innerHeight - r.height - 8));
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+  el.querySelectorAll('[data-ctx-i]').forEach((btn) => btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const it = list[Number(btn.dataset.ctxI)];
+    closeContextMenu();
+    if (it && typeof it.onClick === 'function') it.onClick();
+  }));
+}
+async function syncWindowState() {
+  try {
+    const r = await callApi('window_state');
+    const max = !!(r && r.maximized);
+    document.documentElement.classList.toggle('window-maximized', max);
+    const btn = $('btnWinMax');
+    if (btn) {
+      btn.innerHTML = icon(max ? 'win-restore' : 'win-max');
+      btn.title = max ? 'Восстановить' : 'Развернуть';
+      btn.setAttribute('aria-label', btn.title);
+    }
+  } catch (_) { /* без pywebview — предпросмотр в браузере */ }
+}
+function bindWindowControls() {
+  const min = $('btnWinMin');
+  const max = $('btnWinMax');
+  const close = $('btnWinClose');
+  const drag = $('windowDrag');
+  if (min) min.addEventListener('click', () => { callApi('minimize_window').catch(() => {}); });
+  if (close) close.addEventListener('click', () => { callApi('close_window').catch(() => {}); });
+  if (max) max.addEventListener('click', async () => {
+    try { await callApi('toggle_maximize'); } catch (_) { /* ignore */ }
+    syncWindowState();
+  });
+  if (drag) {
+    drag.addEventListener('mousedown', (e) => {
+      if (document.documentElement.classList.contains('window-maximized')) e.stopPropagation();
+    });
+    drag.addEventListener('dblclick', () => { if (max) max.click(); });
+  }
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(syncWindowState, 180);
+  });
+  syncWindowState();
+}
 function confirmAction(opts) {
   const { title, message, confirmLabel = 'Подтвердить', cancelLabel = 'Отмена', danger = false, onConfirm } = opts;
   closeModal();
@@ -585,6 +657,18 @@ function bindEvents() {
   });
   $('profileCard').addEventListener('click', () => openNicknameModal());
   $('btnTopFolder').addEventListener('click', () => openFolder(''));
+  bindWindowControls();
+  document.addEventListener('click', (e) => { if (!e.target.closest('#contextMenu')) closeContextMenu(); });
+  document.addEventListener('contextmenu', (e) => {
+    if (e.target.closest('input, textarea, [contenteditable="true"]')) return;
+    if (e.target.closest('#contextMenu')) { e.preventDefault(); return; }
+    if (e.defaultPrevented) return;
+    closeContextMenu();
+    e.preventDefault();
+  });
+  window.addEventListener('resize', closeContextMenu);
+  window.addEventListener('blur', closeContextMenu);
+  document.addEventListener('scroll', closeContextMenu, true);
 
   $('modalRoot').addEventListener('click', (e) => {
     if (e.target.matches('[data-overlay]')) { closeModal(); return; }
@@ -628,6 +712,8 @@ function bindEvents() {
   }, true);
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    const ctx = $('contextMenu');
+    if (ctx && !ctx.classList.contains('hidden')) { closeContextMenu(); return; }
     const lb = $('lightboxRoot');
     if (lb && lb.innerHTML.trim()) { lb.innerHTML = ''; return; }
     if ($('modalRoot').innerHTML.trim()) closeModal();

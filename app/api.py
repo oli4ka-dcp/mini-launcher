@@ -1,6 +1,7 @@
 """Публичный API для интерфейса (pywebview.js_api)."""
 from __future__ import annotations
 
+import ctypes
 import functools
 import os
 import sys
@@ -257,6 +258,35 @@ class Api:
         if self._window is not None:
             self._window.restore()
         return {"ok": True}
+
+    def _window_hwnd(self) -> int:
+        try:
+            native = getattr(self._window, "native", None)
+            if native is not None and hasattr(native, "Handle"):
+                return int(native.Handle.ToInt32())
+        except Exception:
+            pass
+        try:
+            return int(ctypes.windll.user32.FindWindowW(None, "Мини-Лаунчер"))
+        except Exception:
+            return 0
+
+    @guard
+    def window_state(self) -> dict[str, Any]:
+        hwnd = self._window_hwnd()
+        maximized = bool(hwnd and ctypes.windll.user32.IsZoomed(hwnd))
+        return {"ok": True, "maximized": maximized}
+
+    @guard
+    def toggle_maximize(self) -> dict[str, Any]:
+        hwnd = self._window_hwnd()
+        was_max = bool(hwnd and ctypes.windll.user32.IsZoomed(hwnd))
+        if self._window is not None:
+            if was_max:
+                self._window.restore()
+            else:
+                self._window.maximize()
+        return {"ok": True, "maximized": not was_max}
 
     @guard
     def close_window(self) -> dict[str, Any]:

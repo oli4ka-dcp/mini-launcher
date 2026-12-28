@@ -404,6 +404,20 @@ function bindCatalogEvents() {
     }
     openDetail(item);
   });
+  $('catalogGrid').addEventListener('contextmenu', (e) => {
+    const card = e.target.closest('.mod-card[data-uid]');
+    if (!card) return;
+    const item = S.catalog.items.find((x) => x.uid === card.dataset.uid);
+    if (!item) return;
+    e.preventDefault();
+    const menu = [{ label: 'Подробнее', icon: 'info', onClick: () => openDetail(item) }];
+    if (isInstalled(item)) {
+      menu.push({ label: 'Открыть в инстансе', icon: 'folder-open', onClick: () => { if (S.activeId) openInstanceView(S.activeId, TYPE_TO_KIND[item.project_type] || 'mods'); } });
+    } else {
+      menu.push({ label: 'Установить', icon: 'download', onClick: () => installCatalogItem(item) });
+    }
+    openContextMenu(e.clientX, e.clientY, menu);
+  });
   $('catalogGrid').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const card = e.target.closest('.mod-card[data-uid]');

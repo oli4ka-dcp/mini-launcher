@@ -50,7 +50,7 @@ function instCardHtml(inst) {
     </div>
     <div class="inst-actions">
       ${btn}
-      <button type="button" class="btn btn-secondary btn-sm" data-action="open">${icon('arrow')}<span>Открыть</span></button>
+      <button type="button" class="btn btn-secondary btn-sm" data-action="open">${icon('chevron-right')}<span>Открыть</span></button>
       <button type="button" class="icon-btn" data-action="edit" title="Изменить настройки инстанса">${icon('edit')}</button>
       <button type="button" class="icon-btn" data-action="duplicate" title="Создать копию инстанса">${icon('layers')}</button>
       <button type="button" class="icon-btn" data-action="delete" title="Удалить инстанс">${icon('trash')}</button>
@@ -1127,6 +1127,16 @@ function openModpacksModal(opts = {}) {
     const row = e.target.closest('[data-modpack-open]');
     if (row) { rememberScroll(); openModpackDetail(row.dataset.modpackOpen, row.dataset.modpackTitle || 'Сборка'); }
   });
+  if (list) list.addEventListener('contextmenu', (e) => {
+    const row = e.target.closest('[data-modpack-open]');
+    if (!row) return;
+    e.preventDefault();
+    const btn = row.querySelector('[data-modpack-install]');
+    openContextMenu(e.clientX, e.clientY, [
+      { label: 'Открыть описание', icon: 'info', onClick: () => openModpackDetail(row.dataset.modpackOpen, row.dataset.modpackTitle || 'Сборка') },
+      { label: 'Установить', icon: 'download', disabled: !btn || btn.disabled, onClick: () => { if (btn && !btn.disabled) btn.click(); } },
+    ]);
+  });
   if (list) list.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const row = e.target.closest('[data-modpack-open]');
@@ -1333,6 +1343,31 @@ async function setInstancesView(view) {
   }
 }
 
+function instanceContextItems(inst) {
+  const iid = inst.id;
+  const running = !!S.running[iid];
+  const launching = S.launching.has(iid);
+  const items = [];
+  if (running) items.push({ label: 'Остановить', icon: 'stop', danger: true, onClick: () => confirmStop(inst) });
+  else items.push({
+    label: launching ? 'Запуск…' : (inst.installed ? 'Играть' : 'Скачать и играть'),
+    icon: 'play',
+    disabled: launching,
+    onClick: async () => {
+      if (S.launching.has(iid)) return;
+      await activateInstance(iid, { goHome: true });
+      playInstance(iid);
+    },
+  });
+  items.push({ label: 'Открыть', icon: 'chevron-right', onClick: () => openInstanceView(iid, 'mods') });
+  items.push({ label: 'Настроить', icon: 'edit', onClick: () => openInstanceModal(inst) });
+  items.push({ label: 'Дублировать', icon: 'layers', onClick: () => duplicateInstance(inst) });
+  items.push({ label: 'Открыть папку', icon: 'folder-open', onClick: () => { callApi('open_folder', iid, '').catch((err) => toast(err.message || String(err), 'error', 5000)); } });
+  items.push({ sep: true });
+  items.push({ label: 'Удалить', icon: 'trash', danger: true, onClick: () => confirmDeleteInstance(inst) });
+  return items;
+}
+
 function bindInstancesEvents() {
   $('btnNewInstance').addEventListener('click', () => openInstanceModal(null));
   const modpacksBtn = $('btnModpacks');
@@ -1345,6 +1380,21 @@ function bindInstancesEvents() {
     });
   }
   const grid = $('instancesGrid');
+  grid.addEventListener('contextmenu', (e) => {
+    const card = e.target.closest('.inst-card');
+    if (!card) return;
+    const inst = getInstance(card.dataset.inst);
+    if (!inst) return;
+    e.preventDefault();
+    openContextMenu(e.clientX, e.clientY, instanceContextItems(inst));
+  });
+  const hero = $('hero');
+  if (hero) hero.addEventListener('contextmenu', (e) => {
+    const inst = getInstance(S.activeId);
+    if (!inst) return;
+    e.preventDefault();
+    openContextMenu(e.clientX, e.clientY, instanceContextItems(inst));
+  });
 
   grid.addEventListener('click', async (e) => {
     const card = e.target.closest('.inst-card');
@@ -1446,6 +1496,23 @@ function bindInstancesEvents() {
       if (rowAct.dataset.cAction === 'delete') deleteViewContent(item);
       else if (rowAct.dataset.cAction === 'open' && item.url) openUrl(item.url);
     }
+  });
+
+  view.addEventListener('contextmenu', (e) => {
+    const row = e.target.closest('.inst-view-list .content-row');
+    const v = S.instanceView;
+    if (!row || !v) return;
+    const items = (v.data && v.data.groups && v.data.groups[v.tab || 'mods']) || [];
+    const item = items.find((x) => x.filename === row.dataset.filename && x.kind === row.dataset.kind);
+    if (!item) return;
+    e.preventDefault();
+    const menu = [];
+    const cb = row.querySelector('input[data-c-action="toggle"]');
+    if (cb) menu.push({ label: item.enabled ? 'Отключить' : 'Включить', icon: item.enabled ? 'close' : 'check', onClick: () => cb.click() });
+    if (item.url) menu.push({ label: 'Открыть страницу проекта', icon: 'external', onClick: () => openUrl(item.url) });
+    menu.push({ sep: true });
+    menu.push({ label: 'Удалить', icon: 'trash', danger: true, onClick: () => deleteViewContent(item) });
+    openContextMenu(e.clientX, e.clientY, menu);
   });
 
   view.addEventListener('change', (e) => {
