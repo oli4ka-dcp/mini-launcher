@@ -77,9 +77,8 @@ function svRenderList() {
     const state = s.running ? 'running' : s.prepared ? 'ready' : 'idle';
     const stateText = s.running ? 'работает' : s.prepared ? 'готов' : 'не подготовлен';
     return `<button type="button" class="sv-srv-btn${s.id === SV.selectedId ? ' active' : ''}" data-srv-id="${esc(s.id)}" title="${esc(s.name)}">
-      <span class="sv-dot ${state}"></span>
-      <span class="sv-srv-btn-main"><b>${esc(s.name)}</b><small>${esc(s.mc_version)} · ${esc(s.kind_label)} · :${s.port}</small></span>
-      <span class="sv-srv-btn-state">${stateText}</span>
+      <span class="sv-srv-ic">${icon('server')}</span>
+      <span class="sv-srv-btn-main"><b>${esc(s.name)}</b><small>${esc(s.mc_version)} · ${esc(s.kind_label)} · :${s.port}</small><em><i class="sv-dot ${state}"></i>${stateText}</em></span>
     </button>`;
   }).join('');
 }
@@ -240,7 +239,7 @@ async function svOpenCreateModal() {
   const opts = [...preferred.filter((x) => ids.has(x)), ...versions.map((v) => v.id).filter((x) => !preferred.includes(x))];
   if (!opts.length) preferred.forEach((x) => opts.push(x));
   const defaultVersion = opts.includes('1.21.11') ? '1.21.11' : opts[0];
-  openModal(`<div class="overlay" data-overlay="1"><div class="modal" role="dialog" aria-modal="true" style="width:min(520px,95vw)">
+  openModal(`<div class="overlay" data-overlay="1"><div class="modal sv-create-modal" role="dialog" aria-modal="true">
     <div class="modal-head"><div><h3>Новый локальный сервер</h3><p>Сервер на этом ПК со своими модами, ресурспаками и игроками</p></div><button type="button" class="modal-close" data-close-modal>${icon('close')}</button></div>
     <div class="modal-body">
       <div class="field"><label for="svNewName">Название</label><input type="text" id="svNewName" class="input" maxlength="48" placeholder="Например, Сервер для друзей"></div>
