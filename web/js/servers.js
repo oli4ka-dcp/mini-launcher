@@ -12,6 +12,7 @@ const SV = {
   moderation: null, modLoading: false, console: [], versions: null, logTimer: null,
   properties: null, propsLoading: false, propsSaving: false,
   backups: { items: [], dir: '', loading: false, creating: false, busyFile: '' },
+  detail: null,
 };
 S.servers = SV;
 
@@ -401,9 +402,10 @@ function svRenderCatalog(kind) {
   const isMods = kind === 'mods';
   const installed = SV.content.items.filter((x) => x.kind === kind);
   const supported = !isMods || SV.content.mods_supported;
-  const installedHtml = installed.length ? installed.map((x) => `<div class="sv-inst-row">
+  const installedHtml = installed.length ? installed.map((x) => `<div class="sv-inst-row${x.project_id ? ' has-detail' : ''}" data-sv-project="${esc(x.project_id || '')}" data-sv-kind="${esc(kind)}"${x.project_id ? ' role="button" tabindex="0" title="Открыть подробную информацию"' : ''}>
       ${svContentIcon(x)}
       <div class="sv-inst-info"><b>${esc(x.title || x.filename)}</b><small>${esc(x.filename)}${x.version_number ? ' · ' + esc(x.version_number) : ''}</small></div>
+      ${x.project_id ? `<button type="button" class="icon-btn sv-info-btn" data-srv-detail="${esc(x.project_id)}" data-kind="${kind}" title="Подробная информация">${icon('info')}</button>` : ''}
       ${!isMods ? `<button type="button" class="btn btn-${x.active ? 'primary' : 'secondary'} btn-xs" data-srv-rp-toggle="${esc(x.key)}" title="${x.active ? 'Сейчас раздаётся друзьям' : 'Сделать активным ресурспаком'}">${x.active ? 'Активен' : 'Сделать активным'}</button>` : ''}
       <button type="button" class="icon-btn sv-del-btn" data-srv-content-del="${esc(x.key)}" title="Удалить с сервера">${icon('trash')}</button>
     </div>`).join('') : `<div class="sv-empty-line">${isMods ? 'Модов на сервере пока нет.' : 'Ресурспаков на сервере пока нет.'}</div>`;
@@ -418,9 +420,10 @@ function svRenderCatalog(kind) {
         <button type="button" class="btn btn-secondary btn-sm" data-srv-search="${kind}">Найти</button>
       </div>
       <div class="sv-cat-hint">Каталог Modrinth · Minecraft ${esc(s.mc_version)}${isMods ? ' · Fabric' : ''} · показаны только совместимые версии. Зависимости модов ставятся автоматически.</div>
-      <div class="sv-cat-results">${st.loading && !results.length ? '<div class="sv-empty-line"><span class="spinner" style="width:13px;height:13px"></span> Загрузка каталога…</div>' : results.length ? results.map((it) => `<div class="sv-res-row">
+      <div class="sv-cat-results">${st.loading && !results.length ? '<div class="sv-empty-line"><span class="spinner" style="width:13px;height:13px"></span> Загрузка каталога…</div>' : results.length ? results.map((it) => `<div class="sv-res-row has-detail" data-sv-project="${esc(it.project_id || '')}" data-sv-kind="${esc(kind)}" role="button" tabindex="0" title="Открыть подробную информацию">
           ${svContentIcon(it)}
           <div class="sv-res-info"><b>${esc(it.title || '')}</b><small>${esc(it.description || '')}</small><em>${esc(it.author || '')} · ${fmtCompact(it.downloads || 0)} загрузок</em></div>
+          <button type="button" class="icon-btn sv-info-btn" data-srv-detail="${esc(it.project_id)}" data-kind="${kind}" title="Подробная информация">${icon('info')}</button>
           <button type="button" class="btn btn-primary btn-xs" data-srv-install="${esc(it.project_id)}" data-kind="${kind}" ${st.installing === it.project_id ? 'disabled' : ''}>${st.installing === it.project_id ? 'Установка…' : 'Установить'}</button>
         </div>`).join('') : `<div class="sv-empty-line">Ничего не найдено. Попробуйте другой запрос.</div>`}</div>`;
   }
@@ -862,6 +865,167 @@ function svDeleteBackup(filename) {
   });
 }
 
+/* ---------- подробная информация о моде/ресурспаке сервера ---------- */
+function svInstalledProject(projectId, kind) {
+  return SV.content.items.find((x) => String(x.project_id || '') === String(projectId) && x.kind === kind) || null;
+}
+
+function svRenderContentDetail() {
+  const state = SV.detail;
+  if (!state) return;
+  const kindTitle = state.kind === 'mods' ? 'Мод сервера' : 'Ресурспак сервера';
+  if (state.loading) {
+    openModal(`<div class="drawer-overlay" data-overlay="1"><aside class="drawer" role="dialog" aria-modal="true">
+      <button type="button" class="drawer-close" data-close-modal title="Закрыть">${icon('close')}</button>
+      <div class="drawer-scroll"><div class="detail-skeleton"><div class="skeleton sk-gallery"></div><div class="sk-body">
+        <div style="display:flex;gap:12px;align-items:center"><div class="skeleton" style="width:64px;height:64px;border-radius:16px"></div><div style="flex:1"><div class="skeleton sk-line w60" style="height:16px;margin-bottom:8px"></div><div class="skeleton sk-line w40"></div></div></div>
+        <div class="skeleton sk-line" style="height:78px;border-radius:14px;margin-top:6px"></div>
+        <div class="skeleton sk-line w80"></div><div class="skeleton sk-line"></div><div class="skeleton sk-line"></div><div class="skeleton sk-line w60"></div>
+      </div></div></div>
+    </aside></div>`);
+    return;
+  }
+  if (state.error) {
+    openModal(`<div class="drawer-overlay" data-overlay="1"><aside class="drawer" role="dialog" aria-modal="true">
+      <button type="button" class="drawer-close" data-close-modal title="Закрыть">${icon('close')}</button>
+      <div class="drawer-scroll"><div class="empty" style="padding:70px 26px">
+        <div class="empty-ic" style="background:rgba(255,107,122,.1);color:#ff9ba5">${icon('warning')}</div>
+        <h3>Не удалось открыть информацию</h3>
+        <p>${esc(state.error)}</p>
+        <div class="empty-actions"><button type="button" class="btn btn-primary btn-sm" id="svDetailRetry">${icon('refresh')}Повторить</button><button type="button" class="btn btn-secondary btn-sm" data-close-modal>Закрыть</button></div>
+      </div></div>
+    </aside></div>`);
+    const retry = $('svDetailRetry');
+    if (retry) retry.addEventListener('click', () => svOpenContentDetail(state.projectId, state.kind));
+    return;
+  }
+  const d = state.data;
+  if (!d) return;
+  const gallery = d.gallery || [];
+  const gi = gallery.length ? clampNum(Number(state.galleryIndex) || 0, 0, gallery.length - 1) : 0;
+  state.galleryIndex = gi;
+  const cur = gallery[gi];
+  let galleryHtml = '';
+  if (cur) {
+    galleryHtml += `<img class="gallery-img" src="${esc(cur.url)}" alt="${esc(cur.title || '')}" data-sv-gallery-main referrerpolicy="no-referrer">`;
+    galleryHtml += '<div class="gallery-shade"></div>';
+    if (gallery.length > 1) {
+      galleryHtml += `<button type="button" class="gallery-nav prev" data-sv-gallery-step="-1" title="Предыдущее изображение">${icon('chevron-left')}</button>
+        <button type="button" class="gallery-nav next" data-sv-gallery-step="1" title="Следующее изображение">${icon('chevron-right')}</button>
+        <span class="gallery-dots">${gi + 1} / ${gallery.length}</span>`;
+    }
+    const cap = [cur.title, cur.description].filter(Boolean).join(' — ');
+    if (cap) galleryHtml += `<div class="gallery-caption">${esc(cap)}</div>`;
+  } else {
+    galleryHtml += `<div class="gallery-placeholder">${icon('catalog')}</div><div class="gallery-shade"></div>`;
+  }
+  const thumbsHtml = gallery.length > 1
+    ? `<div class="thumbs">${gallery.map((g, idx) => `<button type="button" class="thumb ${idx === gi ? 'active' : ''}" data-sv-gallery-idx="${idx}" title="${esc(g.title || '')}"><img src="${esc(g.thumbnail || g.url)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>`
+    : '';
+  const versions = d.versions || [];
+  const latest = versions[0] || null;
+  const installed = svInstalledProject(state.projectId, state.kind);
+  const tagsHtml = [
+    `<span class="badge accent">${esc(state.kind === 'mods' ? 'Мод' : 'Ресурспак')}</span>`,
+    ...((d.categories || []).slice(0, 8).map((c) => `<span class="tag">${esc(c)}</span>`)),
+  ].join('');
+  const compatBits = [
+    `Minecraft ${esc(d.mc_version || '')}`,
+    state.kind === 'mods' ? 'Fabric' : 'Ресурспаки',
+    versions.length ? `совместимых версий: ${d.total_versions || versions.length}` : 'совместимых версий нет',
+  ].join(' · ');
+  const compatNote = latest
+    ? `Последняя совместимая: ${esc(latest.name || latest.version_number || '')} · ${esc(latest.filename)} · ${fmtSize(latest.size)}`
+    : 'Для этого сервера нет подходящей версии файла.';
+  const canInstall = !installed && versions.length > 0;
+  const installLabel = installed ? 'Установлено' : 'Установить на сервер';
+  const installBtn = installed
+    ? `<button type="button" class="btn btn-installed btn-sm" disabled title="Уже установлено на сервер">${icon('check')}<span>${installLabel}</span></button>`
+    : `<button type="button" class="btn btn-primary btn-sm" id="svDetailInstall"${canInstall ? '' : ' disabled'} title="${canInstall ? 'Установить совместимую версию на сервер' : 'Нет совместимой версии для этого сервера'}">${icon('download')}<span>${installLabel}</span></button>`;
+  const body = `<div class="gallery">${galleryHtml}</div>
+    <div class="detail-body">
+      <div class="detail-head">
+        ${itemIcon({ title: d.title, icon_url: d.icon_url }, 'lg')}
+        <div class="detail-title">
+          <h2>${esc(d.title)}</h2>
+          <div class="detail-by">${d.author ? `автор <b>${esc(d.author)}</b> · ` : ''}${esc(d.source_label || 'Modrinth')}${d.updated ? ' · обновлён ' + esc(fmtDate(d.updated)) : ''}${(d.loaders || []).length ? ' · ' + esc((d.loaders || []).slice(0, 3).join(', ')) : ''}</div>
+        </div>
+      </div>
+      ${thumbsHtml}
+      <div class="detail-tags">${tagsHtml}</div>
+      <div class="detail-stats">
+        <div class="dstat"><small>Скачивания</small><b title="${fmtNum(d.downloads)}">${fmtCompact(d.downloads)}</b></div>
+        <div class="dstat"><small>Подписчики</small><b title="${fmtNum(d.follows)}">${fmtCompact(d.follows)}</b></div>
+        <div class="dstat"><small>Обновлён</small><b>${fmtDate(d.updated)}</b></div>
+        <div class="dstat"><small>Лицензия</small><b title="${esc((d.license && d.license.name) || '—')}">${esc((d.license && d.license.name) || '—')}</b></div>
+      </div>
+      <div class="sv-detail-compat">
+        <div class="sv-detail-compat-head">${icon('server')}<span>${esc(kindTitle)} · ${esc(compatBits)}</span></div>
+        <div class="sv-detail-compat-note">${esc(compatNote)}</div>
+        ${installed ? `<div class="sv-detail-installed">${icon('check')}<span>Установлено на сервер: <b>${esc(installed.filename || installed.title || '')}</b>${installed.version_number ? ' · ' + esc(installed.version_number) : ''}</span></div>` : ''}
+      </div>
+      <div class="detail-section-title">Описание</div>
+      <div class="detail-description">${sanitizeHtml(d.body_html) || '<p>Автор не добавил описание.</p>'}</div>
+    </div>`;
+  const footNote = latest ? `${latest.filename} · ${fmtSize(latest.size)}` : (installed ? `${installed.filename} · установлено` : 'Совместимых файлов нет');
+  openModal(`<div class="drawer-overlay" data-overlay="1"><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(d.title)}">
+    <button type="button" class="drawer-close" data-close-modal title="Закрыть">${icon('close')}</button>
+    <div class="drawer-scroll">${body}</div>
+    <div class="drawer-foot">
+      <span class="foot-note">${esc(footNote)}</span>
+      <div class="foot-actions">
+        ${d.url ? `<a class="btn btn-secondary btn-sm" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${icon('external')}<span>Modrinth</span></a>` : ''}
+        ${installBtn}
+      </div>
+    </div>
+  </aside></div>`);
+  const root = $('modalRoot');
+  wireImages(root);
+  root.querySelectorAll('[data-sv-gallery-idx]').forEach((b) => b.addEventListener('click', () => {
+    if (!SV.detail) return;
+    SV.detail.galleryIndex = Number(b.dataset.svGalleryIdx) || 0;
+    svRenderContentDetail();
+  }));
+  root.querySelectorAll('[data-sv-gallery-step]').forEach((b) => b.addEventListener('click', () => {
+    if (!SV.detail || !gallery.length) return;
+    const step = Number(b.dataset.svGalleryStep) || 0;
+    SV.detail.galleryIndex = ((Number(SV.detail.galleryIndex) || 0) + step + gallery.length) % gallery.length;
+    svRenderContentDetail();
+  }));
+  const mainImg = root.querySelector('[data-sv-gallery-main]');
+  if (mainImg && cur) mainImg.addEventListener('click', () => openLightbox(cur.url, d.title));
+  const install = $('svDetailInstall');
+  if (install) install.addEventListener('click', () => {
+    const kind = state.kind;
+    const pid = state.projectId;
+    closeModal();
+    svInstall(kind, pid);
+  });
+}
+
+async function svOpenContentDetail(projectId, kind = 'mods') {
+  const id = svCurrentId();
+  if (!id || !projectId) return;
+  if (kind !== 'mods' && kind !== 'resourcepacks') kind = 'mods';
+  closeModal();
+  SV.detail = { serverId: id, projectId: String(projectId), kind, loading: true, error: null, data: null, galleryIndex: 0 };
+  svRenderContentDetail();
+  try {
+    const res = await callApi('server_content_detail', id, String(projectId), kind);
+    if (!SV.detail || SV.detail.projectId !== String(projectId) || SV.detail.serverId !== id || SV.detail.kind !== kind) return;
+    SV.detail.data = res.detail;
+    SV.detail.loading = false;
+    SV.detail.error = null;
+    SV.detail.galleryIndex = 0;
+    svRenderContentDetail();
+  } catch (e) {
+    if (!SV.detail || SV.detail.projectId !== String(projectId) || SV.detail.serverId !== id || SV.detail.kind !== kind) return;
+    SV.detail.loading = false;
+    SV.detail.error = e.message || String(e);
+    svRenderContentDetail();
+  }
+}
+
 /* ---------- вкладки и события ---------- */
 function svShowTab(tab) {
   if (!SV_TABS.includes(tab)) tab = 'overview';
@@ -941,8 +1105,20 @@ function bindServersEvents() {
     if (backupRestore) { svRestoreBackup(backupRestore.dataset.srvBackupRestore); return; }
     const backupDel = e.target.closest('[data-srv-backup-del]');
     if (backupDel) { svDeleteBackup(backupDel.dataset.srvBackupDel); return; }
+    const infoBtn = e.target.closest('[data-srv-detail]');
+    if (infoBtn) { svOpenContentDetail(infoBtn.dataset.srvDetail, infoBtn.dataset.kind || 'mods'); return; }
+    const detailRow = e.target.closest('.sv-inst-row.has-detail, .sv-res-row.has-detail');
+    if (detailRow && !e.target.closest('button, input, label, a')) {
+      svOpenContentDetail(detailRow.dataset.svProject, detailRow.dataset.svKind || 'mods');
+    }
   });
   page.addEventListener('keydown', (e) => {
+    const row = e.target.closest && e.target.closest('.sv-inst-row.has-detail, .sv-res-row.has-detail');
+    if (row && (e.key === 'Enter' || e.key === ' ') && !e.target.closest('button, input, label, a')) {
+      e.preventDefault();
+      svOpenContentDetail(row.dataset.svProject, row.dataset.svKind || 'mods');
+      return;
+    }
     if (e.key !== 'Enter') return;
     const inp = e.target;
     if (inp && inp.id === 'svSearch-mods') { e.preventDefault(); svSearchCatalog('mods'); }

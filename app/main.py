@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
 import webview  # noqa: E402
 
 from app.api import Api  # noqa: E402
+from app.util import file_lock  # noqa: E402
 
 APP_TITLE = "Мини-Лаунчер"
 
@@ -286,6 +287,25 @@ def _apply_window_style(target) -> None:
         pass
 
 
+
+def _window_profile(api: Api):
+    """Отдельный профиль WebView2 на каждое окно, чтобы можно было открыть несколько лаунчеров."""
+    runtime = api._store.data_dir / "runtime"
+    for idx in range(1, 16):
+        lock = file_lock(runtime / f"webview-{idx}.lock", timeout=0)
+        try:
+            lock.__enter__()
+        except TimeoutError:
+            continue
+        name = "webview" if idx == 1 else f"webview-{idx}"
+        folder = api._store.data_dir / name
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder, lock
+    folder = api._store.data_dir / f"webview-{os.getpid()}"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder, None
+
+
 def main() -> int:
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
@@ -340,16 +360,22 @@ def main() -> int:
         pass
 
     debug = os.environ.get("MINI_LAUNCHER_DEBUG", "") == "1"
-    storage = api._store.data_dir / "webview"
-    storage.mkdir(parents=True, exist_ok=True)
-    webview.start(
-        gui="edgechromium",
-        debug=debug,
-        http_port=_local_http_port(),
-        private_mode=False,
-        storage_path=str(storage),
-        icon=str(icon) if icon.is_file() else None,
-    )
+    storage, profile_lock = _window_profile(api)
+    try:
+        webview.start(
+            gui="edgechromium",
+            debug=debug,
+            http_port=_local_http_port(),
+            private_mode=False,
+            storage_path=str(storage),
+            icon=str(icon) if icon.is_file() else None,
+        )
+    finally:
+        if profile_lock is not None:
+            try:
+                profile_lock.__exit__(None, None, None)
+            except Exception:
+                pass
     api.shutdown()
     return 0
 

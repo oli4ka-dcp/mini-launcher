@@ -1,6 +1,7 @@
 """Хранилище настроек, инстансов и установленного контента."""
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
@@ -10,7 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from .util import dir_size, load_json, now_ts, save_json
+from .util import dir_size, file_lock, load_json, now_ts, save_json
 
 APP_DIR_NAME = "MiniLauncher"
 LOADERS = ("vanilla", "fabric", "forge", "neoforge", "quilt")
@@ -151,6 +152,52 @@ def dir_size_placeholder() -> int:
     return 0
 
 
+class _CrossProcessLock:
+    """Reentrant for the current thread, plus a per-instance cross-process lock file."""
+
+    def __init__(self, store: "Store", instance_id: str):
+        self._store = store
+        self._iid = str(instance_id or "")
+        self._rl = None
+        self._fl = None
+
+    def __enter__(self):
+        with self._store._lock:
+            self._rl = self._store._locks.setdefault(self._iid, threading.RLock())
+        self._rl.acquire()
+        depth = getattr(self._store._file_depth, "d", None)
+        if depth is None:
+            depth = {}
+            self._store._file_depth.d = depth
+        cur = int(depth.get(self._iid, 0))
+        try:
+            if cur == 0:
+                tag = hashlib.sha1(self._iid.encode("utf-8")).hexdigest()[:20]
+                self._fl = file_lock(self._store.locks_dir / f"instance-{tag}.lock")
+                self._fl.__enter__()
+            depth[self._iid] = cur + 1
+        except Exception:
+            self._rl.release()
+            raise
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        depth = getattr(self._store._file_depth, "d", {}) or {}
+        cur = max(0, int(depth.get(self._iid, 1)) - 1)
+        if cur <= 0:
+            depth.pop(self._iid, None)
+            if self._fl is not None:
+                try:
+                    self._fl.__exit__(exc_type, exc, tb)
+                finally:
+                    self._fl = None
+        else:
+            depth[self._iid] = cur
+        if self._rl is not None:
+            self._rl.release()
+        return False
+
+
 class Store:
     def __init__(self, data_dir: str | os.PathLike | None = None):
         self.data_dir = Path(data_dir).resolve() if data_dir else default_data_dir()
@@ -161,13 +208,33 @@ class Store:
         for d in (self.data_dir, self.instances_dir, self.cache_dir, self.runtimes_dir, self.logs_dir):
             d.mkdir(parents=True, exist_ok=True)
         self.config_path = self.data_dir / "config.json"
+        self.locks_dir = self.data_dir / "locks"
+        self.locks_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._locks: dict[str, threading.RLock] = {}
+        self._file_depth = threading.local()
+        self._settings_mtime: int = -1
         self.settings: dict[str, Any] = dict(DEFAULT_SETTINGS)
         self.load_settings()
         self._migrate_instance_folders()
 
     # ------------------------------------------------------------------ settings
+    def _settings_lock_path(self) -> Path:
+        return self.locks_dir / "settings.lock"
+
+    def _config_mtime(self) -> int:
+        try:
+            return self.config_path.stat().st_mtime_ns
+        except OSError:
+            return 0
+
+    def reload_settings_if_changed(self) -> bool:
+        """Перечитывает config.json, если его изменило другое окно лаунчера."""
+        if self._config_mtime() != self._settings_mtime:
+            self.load_settings()
+            return True
+        return False
+
     def load_settings(self) -> dict[str, Any]:
         with self._lock:
             raw = load_json(self.config_path, {}) or {}
@@ -207,58 +274,62 @@ class Store:
                 merged["cf_proxy_url"] = DEFAULT_SETTINGS["cf_proxy_url"]
             merged["update_url"] = str(merged.get("update_url") or "").strip()[:500]
             self.settings = merged
+            self._settings_mtime = self._config_mtime()
             return dict(self.settings)
 
     def save_settings(self, patch: dict[str, Any] | None = None) -> dict[str, Any]:
-        with self._lock:
-            current = dict(self.settings)
-            patch = patch or {}
-            if "nickname" in patch:
-                current["nickname"] = validate_nickname(str(patch["nickname"]))
-            if "default_memory_mb" in patch:
-                try:
-                    current["default_memory_mb"] = max(512, min(32768, int(patch["default_memory_mb"])))
-                except (TypeError, ValueError):
-                    pass
-            if "java_path" in patch:
-                current["java_path"] = str(patch.get("java_path") or "").strip()
-            if "auto_download_java" in patch:
-                current["auto_download_java"] = bool(patch["auto_download_java"])
-            if "minimize_on_launch" in patch:
-                current["minimize_on_launch"] = bool(patch["minimize_on_launch"])
-            if "notifications_enabled" in patch:
-                current["notifications_enabled"] = bool(patch["notifications_enabled"])
-            if "auth_mode" in patch:
-                mode = str(patch.get("auth_mode") or "offline").strip().lower()
-                if mode in ("offline", "microsoft"):
-                    current["auth_mode"] = mode
-            if "ms_client_id" in patch:
-                current["ms_client_id"] = str(patch.get("ms_client_id") or "").strip()[:120]
-            if "theme" in patch:
-                theme = str(patch.get("theme") or "cream").strip().lower()
-                if theme in THEMES:
-                    current["theme"] = theme
-            if "instances_view" in patch:
-                view = str(patch.get("instances_view") or "cards").strip().lower()
-                if view in ("cards", "compact", "list"):
-                    current["instances_view"] = view
-            if "cf_api_key" in patch:
-                current["cf_api_key"] = str(patch.get("cf_api_key") or "").strip()
-            if "cf_proxy_url" in patch:
-                url = str(patch.get("cf_proxy_url") or "").strip().rstrip("/")
-                current["cf_proxy_url"] = url if url.startswith("http") else DEFAULT_SETTINGS["cf_proxy_url"]
-            if "update_url" in patch:
-                current["update_url"] = str(patch.get("update_url") or "").strip()[:500]
-            self.settings = current
-            save_json(self.config_path, current)
-            return dict(current)
+        with file_lock(self._settings_lock_path()):
+            self.load_settings()
+            with self._lock:
+                current = dict(self.settings)
+                patch = patch or {}
+                if "nickname" in patch:
+                    current["nickname"] = validate_nickname(str(patch["nickname"]))
+                if "default_memory_mb" in patch:
+                    try:
+                        current["default_memory_mb"] = max(512, min(32768, int(patch["default_memory_mb"])))
+                    except (TypeError, ValueError):
+                        pass
+                if "java_path" in patch:
+                    current["java_path"] = str(patch.get("java_path") or "").strip()
+                if "auto_download_java" in patch:
+                    current["auto_download_java"] = bool(patch["auto_download_java"])
+                if "minimize_on_launch" in patch:
+                    current["minimize_on_launch"] = bool(patch["minimize_on_launch"])
+                if "notifications_enabled" in patch:
+                    current["notifications_enabled"] = bool(patch["notifications_enabled"])
+                if "auth_mode" in patch:
+                    mode = str(patch.get("auth_mode") or "offline").strip().lower()
+                    if mode in ("offline", "microsoft"):
+                        current["auth_mode"] = mode
+                if "ms_client_id" in patch:
+                    current["ms_client_id"] = str(patch.get("ms_client_id") or "").strip()[:120]
+                if "theme" in patch:
+                    theme = str(patch.get("theme") or "cream").strip().lower()
+                    if theme in THEMES:
+                        current["theme"] = theme
+                if "instances_view" in patch:
+                    view = str(patch.get("instances_view") or "cards").strip().lower()
+                    if view in ("cards", "compact", "list"):
+                        current["instances_view"] = view
+                if "cf_api_key" in patch:
+                    current["cf_api_key"] = str(patch.get("cf_api_key") or "").strip()
+                if "cf_proxy_url" in patch:
+                    url = str(patch.get("cf_proxy_url") or "").strip().rstrip("/")
+                    current["cf_proxy_url"] = url if url.startswith("http") else DEFAULT_SETTINGS["cf_proxy_url"]
+                if "update_url" in patch:
+                    current["update_url"] = str(patch.get("update_url") or "").strip()[:500]
+                if "active_instance" in patch:
+                    current["active_instance"] = str(patch.get("active_instance") or "").strip()[:64]
+                self.settings = current
+                save_json(self.config_path, current)
+                self._settings_mtime = self._config_mtime()
+                return dict(current)
+
 
     # ------------------------------------------------------------------ helpers
-    def lock_for(self, instance_id: str) -> threading.RLock:
-        with self._lock:
-            if instance_id not in self._locks:
-                self._locks[instance_id] = threading.RLock()
-            return self._locks[instance_id]
+    def lock_for(self, instance_id: str) -> "_CrossProcessLock":
+        return _CrossProcessLock(self, instance_id)
 
     def instance_dir(self, instance_id: str) -> Path:
         if (
@@ -391,8 +462,9 @@ class Store:
 
     def save_instance(self, instance: dict[str, Any]) -> dict[str, Any]:
         instance["updated_at"] = now_ts()
-        with self._lock:
-            save_json(self._instance_path(instance["id"]), instance)
+        with self.lock_for(instance["id"]):
+            with self._lock:
+                save_json(self._instance_path(instance["id"]), instance)
         return instance
 
     def create_instance(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -485,8 +557,11 @@ class Store:
                         inst["id"] = new_id
                         instance_id = new_id
                         if self.settings.get("active_instance") == old_id:
-                            self.settings["active_instance"] = new_id
-                            save_json(self.config_path, self.settings)
+                            try:
+                                self.set_active(new_id)
+                            except Exception:
+                                self.settings["active_instance"] = new_id
+                                save_json(self.config_path, self.settings)
                         old_log = self.logs_dir / f"game-{old_id}.log"
                         new_log = self.logs_dir / f"game-{new_id}.log"
                         if old_log.is_file() and not new_log.exists():
@@ -605,9 +680,7 @@ class Store:
 
     def set_active(self, instance_id: str) -> None:
         inst = self.get_instance(instance_id)
-        with self._lock:
-            self.settings["active_instance"] = inst["id"]
-            save_json(self.config_path, self.settings)
+        self.save_settings({"active_instance": inst["id"]})
 
     def ensure_active_instance(self) -> str:
         """Возвращает id активного инстанса; если инстансов нет — пустую строку."""
@@ -621,9 +694,10 @@ class Store:
             self.set_active(active)
             return active
         if active:
-            self.settings["active_instance"] = ""
-            with self._lock:
-                save_json(self.config_path, self.settings)
+            try:
+                self.save_settings({"active_instance": ""})
+            except Exception:
+                pass
         return ""
 
     def active_instance_id(self) -> str:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import ctypes
 import hashlib
 import json
 import os
@@ -26,7 +27,7 @@ from .java_env import ensure_java, required_java_major, system_info
 from .microsoft_auth import MicrosoftAuth
 from .store import Store, validate_nickname
 from .tasks import TaskCancelled, TaskManager
-from .util import clamp, fmt_size, now_ts, safe_join, safe_filename, split_args
+from .util import clamp, file_lock, fmt_size, load_json, now_ts, safe_join, safe_filename, save_json, split_args
 
 USER_AGENT = f"MiniLauncher/{__version__} (+local Minecraft launcher; Windows)"
 CREATE_NO_WINDOW = 0x08000000
@@ -43,6 +44,29 @@ def _hidden_startupinfo() -> subprocess.STARTUPINFO:
 def offline_uuid(nickname: str) -> str:
     digest = hashlib.md5(("OfflinePlayer:" + nickname).encode("utf-8")).digest()
     return str(uuid.UUID(bytes=digest, version=3))
+
+
+def _pid_alive(pid: int) -> bool:
+    if not pid or pid <= 0:
+        return False
+    try:
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x1000, False, int(pid))
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return False
+            return code.value == 259
+        finally:
+            kernel32.CloseHandle(handle)
+    except Exception:
+        try:
+            os.kill(int(pid), 0)
+            return True
+        except OSError:
+            return False
 
 
 def _image_data_url(url: str, max_bytes: int = 360_000) -> str:
@@ -422,7 +446,76 @@ class MinecraftService:
             nick = "Steve"
         return {"username": nick, "uuid": offline_uuid(nick), "token": "0", "offline": True}
 
+    def _runtime_dir(self) -> Path:
+        path = self.store.data_dir / "runtime" / "minecraft"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def _runtime_path(self, instance_id: str) -> Path:
+        tag = hashlib.sha1(str(instance_id).encode("utf-8")).hexdigest()[:20]
+        return self._runtime_dir() / f"{tag}.json"
+
+    def _shared_running_map(self) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        rdir = self._runtime_dir()
+        for path in rdir.glob("*.json"):
+            data = load_json(path, None)
+            if not isinstance(data, dict):
+                continue
+            iid = str(data.get("instance_id") or "")
+            pid = int(data.get("pid") or 0)
+            if iid and _pid_alive(pid):
+                out[iid] = {
+                    "pid": pid,
+                    "started_at": float(data.get("started_at") or 0),
+                    "username": str(data.get("username") or ""),
+                    "launcher_pid": int(data.get("launcher_pid") or 0),
+                }
+            else:
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+        return out
+
+    def _write_runtime(self, instance_id: str, info: dict[str, Any]) -> None:
+        try:
+            save_json(self._runtime_path(instance_id), {"instance_id": instance_id, **info})
+        except Exception:
+            pass
+
+    def _remove_runtime(self, instance_id: str, pid: int | None = None) -> None:
+        try:
+            path = self._runtime_path(instance_id)
+            if pid is not None:
+                data = load_json(path, None)
+                if isinstance(data, dict) and int(data.get("pid") or 0) not in (0, int(pid)):
+                    return
+            path.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+    def running_info(self, instance_id: str) -> dict[str, Any] | None:
+        with self._running_lock:
+            cur = self._running.get(instance_id)
+            if cur:
+                return {"pid": int(cur["pid"]), "started_at": float(cur.get("started_at") or 0), "username": str(cur.get("username") or ""), "launcher_pid": os.getpid()}
+        return self._shared_running_map().get(instance_id)
+
     def _launch(self, tid: str, instance_id: str) -> dict[str, Any]:
+        tag = hashlib.sha1(str(instance_id).encode("utf-8")).hexdigest()[:20]
+        lock_path = self.store.locks_dir / f"launch-{tag}.lock"
+        try:
+            with file_lock(lock_path, timeout=0.25):
+                info = self.running_info(instance_id)
+                if info:
+                    own = int(info.get("launcher_pid") or 0) == os.getpid()
+                    raise RuntimeError("Minecraft в этом инстансе уже запущен" + ("" if own else " в другом окне лаунчера"))
+                return self._launch_inner(tid, instance_id)
+        except TimeoutError:
+            raise RuntimeError("Запуск этого инстанса уже выполняется в другом окне лаунчера")
+
+    def _launch_inner(self, tid: str, instance_id: str) -> dict[str, Any]:
         with self._running_lock:
             if instance_id in self._running:
                 raise RuntimeError("Minecraft в этом инстансе уже запущен")
@@ -513,6 +606,7 @@ class MinecraftService:
                 started = now_ts()
                 with self._running_lock:
                     self._running[instance_id] = {"pid": proc.pid, "started_at": started, "username": nick, "process": proc, "log_path": str(log_path)}
+                self._write_runtime(instance_id, {"pid": proc.pid, "started_at": started, "username": nick, "launcher_pid": os.getpid()})
                 inst["last_played"] = started
                 inst["last_exit"] = None
                 self.store.save_instance(inst)
@@ -534,6 +628,7 @@ class MinecraftService:
             cur = self._running.get(instance_id)
             if cur and cur.get("pid") == proc.pid:
                 self._running.pop(instance_id, None)
+        self._remove_runtime(instance_id, proc.pid)
         try:
             inst = self.store.get_instance(instance_id)
             inst["play_time_seconds"] = int(inst.get("play_time_seconds") or 0) + max(0, int(time.time() - started))
@@ -544,18 +639,23 @@ class MinecraftService:
         self._log_line(instance_id, f"Игра завершена, код {code}")
 
     def running_map(self) -> dict[str, dict[str, Any]]:
+        out = self._shared_running_map()
         with self._running_lock:
-            return {iid: {"pid": x["pid"], "started_at": x["started_at"], "username": x.get("username", "")} for iid, x in self._running.items()}
+            for iid, x in self._running.items():
+                out[iid] = {"pid": x["pid"], "started_at": x["started_at"], "username": x.get("username", "")}
+        return {iid: {"pid": x["pid"], "started_at": x["started_at"], "username": x.get("username", "")} for iid, x in out.items()}
 
     def is_running(self, instance_id: str) -> bool:
-        with self._running_lock:
-            return instance_id in self._running
+        return bool(self.running_info(instance_id))
 
     def stop_instance(self, instance_id: str) -> dict[str, Any]:
         with self._running_lock:
             cur = self._running.get(instance_id)
         if not cur:
-            return {"ok": False, "error": "Minecraft в этом инстансе не запущен"}
+            shared = self._shared_running_map().get(instance_id)
+            if not shared:
+                return {"ok": False, "error": "Minecraft в этом инстансе не запущен"}
+            cur = {"pid": shared["pid"], "process": None}
         pid = cur["pid"]
         proc = cur.get("process")
         self._log_line(instance_id, f"Мягкая остановка игры (PID {pid})")
@@ -592,6 +692,7 @@ class MinecraftService:
                     proc.wait(timeout=5)
                 except Exception:
                     pass
+        self._remove_runtime(instance_id, pid)
         if graceful:
             self._log_line(instance_id, f"Игра закрыта штатно (PID {pid})")
             return {"ok": True, "message": "Игра закрыта"}

@@ -2099,3 +2099,15 @@ html[data-theme="sunset"] .panel { box-shadow: inset 0 1px 0 rgba(255, 255, 255,
   .sv-head-actions { width: 100%; justify-content: flex-start; }
   .sv-tabs { flex-wrap: nowrap; }
 }
+/* 3.13.32: подробная информация о контенте серверов и синхронизация окон */
+.sv-info-btn { width: 28px; height: 28px; flex-shrink: 0; border: 1px solid var(--line); border-radius: 8px; }
+.sv-inst-row.has-detail, .sv-res-row.has-detail { cursor: pointer; }
+.sv-inst-row.has-detail:hover, .sv-res-row.has-detail:hover { border-color: var(--line-2); background: var(--panel); }
+.sv-inst-row.has-detail:focus-visible, .sv-res-row.has-detail:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sv-detail-compat { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel-2); display: flex; flex-direction: column; gap: 4px; }
+.sv-detail-compat-head { display: flex; align-items: flex-start; gap: 7px; font-size: 11px; font-weight: 650; color: var(--text); line-height: 1.4; }
+.sv-detail-compat-head .ic { width: 14px; height: 14px; margin-top: 1px; color: var(--accent); flex-shrink: 0; }
+.sv-detail-compat-note { font-size: 10px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
+.sv-detail-installed { display: flex; align-items: flex-start; gap: 6px; font-size: 10px; color: var(--green); line-height: 1.4; overflow-wrap: anywhere; }
+.sv-detail-installed .ic { width: 12px; height: 12px; margin-top: 1px; flex-shrink: 0; }
+.sv-detail-installed b { font-weight: 650; }

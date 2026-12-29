@@ -485,6 +485,7 @@ function applyState(res, opts = {}) {
   const oldActive = S.activeId;
   const oldInstancesJson = JSON.stringify(S.instances);
   const oldRunningJson = JSON.stringify(oldRunning);
+  const oldSettingsJson = JSON.stringify(S.settings || {});
   const newInstances = res.instances || [];
   const newRunning = res.running || {};
 
@@ -515,12 +516,23 @@ function applyState(res, opts = {}) {
   const instancesChanged = oldInstancesJson !== JSON.stringify(newInstances);
   const runningChanged = oldRunningJson !== JSON.stringify(newRunning);
   const activeChanged = oldActive !== S.activeId;
+  const settingsChanged = oldSettingsJson !== JSON.stringify(S.settings || {});
+
+  if (settingsChanged) {
+    const newTheme = normalizeTheme((S.settings && S.settings.theme) || S.theme || 'cream');
+    if (newTheme !== S.theme) applyTheme(newTheme);
+    if (S.page === 'settings' && typeof renderSettings === 'function') {
+      const ae = document.activeElement;
+      const editing = ae && ae.closest && ae.closest('#page-settings') && ae.matches('input, select, textarea');
+      if (!editing) renderSettings();
+    }
+  }
 
   renderSidebar();
   updateTopbar();
 
   if (S.page === 'home') {
-    if (instancesChanged || activeChanged) renderHome(); else updateHomeRuntime();
+    if (instancesChanged || activeChanged || settingsChanged) renderHome(); else updateHomeRuntime();
   } else if (S.page === 'instances') {
     if (instancesChanged || runningChanged || activeChanged) renderInstances();
   } else if (S.page === 'catalog') {
@@ -528,6 +540,26 @@ function applyState(res, opts = {}) {
   } else if (S.page === 'servers' && typeof refreshServersOverview === 'function' && !S.servers.busy) {
     refreshServersOverview({ silent: true });
   }
+}
+async function refreshFromOtherWindows() {
+  if (!S.booted || document.hidden) return;
+  await refreshState({ notify: false });
+  try {
+    if (S.page === 'instances' && S.instanceView && typeof loadInstanceView === 'function') {
+      await loadInstanceView(true, S.instanceView.tab);
+    } else if (S.page === 'catalog' && typeof ensureInstalledKeys === 'function') {
+      await ensureInstalledKeys(true);
+      if (typeof renderCatalogResults === 'function') renderCatalogResults();
+    } else if (S.page === 'servers' && typeof svLoadList === 'function') {
+      await svLoadList();
+    } else if (S.page === 'skins' && typeof loadSkinsState === 'function' && !S.skins.loading) {
+      await loadSkinsState(false);
+    } else if (S.page === 'settings' && typeof renderSettings === 'function') {
+      const ae = document.activeElement;
+      const editing = ae && ae.closest && ae.closest('#page-settings') && ae.matches('input, select, textarea');
+      if (!editing) renderSettings();
+    }
+  } catch (_) { /* не мешаем работе окна */ }
 }
 async function pollState() {
   if (S.stateBusy) return;
@@ -669,6 +701,8 @@ function bindEvents() {
   window.addEventListener('resize', closeContextMenu);
   window.addEventListener('blur', closeContextMenu);
   document.addEventListener('scroll', closeContextMenu, true);
+  window.addEventListener('focus', () => { refreshFromOtherWindows(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshFromOtherWindows(); });
 
   $('modalRoot').addEventListener('click', (e) => {
     if (e.target.matches('[data-overlay]')) { closeModal(); return; }

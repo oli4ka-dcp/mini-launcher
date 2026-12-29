@@ -34,6 +34,9 @@ def guard(fn):
     @functools.wraps(fn)
     def wrapper(self, *args, **kwargs):
         try:
+            store = getattr(self, "_store", None)
+            if store is not None:
+                store.reload_settings_if_changed()
             return fn(self, *args, **kwargs)
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": _err_text(exc)}
@@ -127,7 +130,13 @@ class Api:
     @guard
     def update_instance(self, instance_id: str, patch: dict[str, Any]) -> dict[str, Any]:
         old_id = instance_id
-        can_rename = not (self._mc.is_running(instance_id) or self._mc.is_busy(instance_id))
+        running = self._mc.is_running(instance_id)
+        if running and isinstance(patch, dict) and "name" in patch:
+            current = self._store.get_instance(instance_id)
+            new_name = str(patch.get("name") or "").strip()
+            if new_name and new_name != str(current.get("name") or ""):
+                raise RuntimeError("Нельзя переименовать инстанс, пока Minecraft запущен")
+        can_rename = not (running or self._mc.is_busy(instance_id))
         inst = self._store.update_instance(instance_id, patch or {}, rename_folder=can_rename)
         return {
             "ok": True,
@@ -468,6 +477,10 @@ class Api:
     @guard
     def search_server_content(self, server_id: str, kind: str, query: str, offset: int = 0) -> dict[str, Any]:
         return {"ok": True, **self._servers.search_content(server_id, kind, query, int(offset or 0))}
+
+    @guard
+    def server_content_detail(self, server_id: str, project_id: str, kind: str) -> dict[str, Any]:
+        return {"ok": True, "detail": self._servers.content_detail(server_id, project_id, kind)}
 
     @guard
     def install_server_content(self, server_id: str, project_id: str, kind: str) -> dict[str, Any]:

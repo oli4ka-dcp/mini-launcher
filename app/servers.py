@@ -985,6 +985,29 @@ class ServerService:
         result.sort(key=lambda v: (0 if v.get("version_type") == "release" else 1, -(int(v.get("date_published") or 0) if str(v.get("date_published") or "").isdigit() else 0)))
         return result
 
+    def content_detail(self, server_id: str, project_id: str, kind: str) -> dict[str, Any]:
+        cfg = self._read_cfg(server_id)
+        if kind not in ("mods", "resourcepacks"):
+            raise ValueError("Неизвестный тип контента")
+        if kind == "mods" and self._kind_for(cfg) != "fabric":
+            raise ValueError("Моды поддерживаются только для Fabric-серверов")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{2,64}", project_id or ""):
+            raise ValueError("Некорректный проект")
+        catalog = getattr(self.mc, "catalog", None) if self.mc is not None else None
+        if catalog is None:
+            raise RuntimeError("Каталог недоступен")
+        fake_instance = {
+            "mc_version": str(cfg.get("mc_version") or ""),
+            "loader": "fabric" if kind == "mods" else "vanilla",
+        }
+        detail = catalog.mr_detail(project_id, fake_instance)
+        expected = "mod" if kind == "mods" else "resourcepack"
+        if detail.get("project_type") != expected:
+            raise ValueError("Проект не подходит для этого раздела сервера")
+        detail["server_mc_version"] = fake_instance["mc_version"]
+        detail["server_kind"] = kind
+        return detail
+
     def install_content_task(self, server_id: str, project_id: str, kind: str) -> dict[str, Any]:
         cfg = self._read_cfg(server_id)
         if kind not in ("mods", "resourcepacks"):
